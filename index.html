@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827"><title>OneView | ارسال ویدئوی خصوصی</title>
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;padding:24px 16px;background:#f2f4f7;color:#182230;font-family:Tahoma,Arial,sans-serif}
+main{max-width:520px;margin:6vh auto;background:#fff;border:1px solid #e5e9ef;border-radius:18px;padding:26px;box-shadow:0 12px 36px #17203312}
+h1{font-size:25px;margin:0 0 8px}p{line-height:1.9;color:#566273}.hint{font-size:13px;color:#6b7280}
+label{display:block;margin-top:17px;font-weight:700;font-size:14px}input,button{width:100%;font:inherit;border-radius:10px;padding:13px;margin-top:8px}
+input{border:1px solid #ccd3dd;background:#fff}input[type=file]{font-size:13px}
+button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}button:disabled{opacity:.55;cursor:wait}
+#msg{overflow-wrap:anywhere;margin-top:16px;min-height:24px}.link{direction:ltr;text-align:left;display:block;overflow-wrap:anywhere;background:#f4f6f9;padding:10px;border-radius:8px}
+.copy{background:#e8edf4;color:#172033;margin-top:8px}
+</style></head>
+<body><main>
+<h1>OneView</h1><p>ویدئوی خود را خصوصی ارسال کنید و یک لینک یک‌بارمصرف بسازید.</p>
+<label for="pw">رمز مدیریت</label><input id="pw" type="password" autocomplete="current-password" placeholder="رمز مدیریت">
+<label for="file">انتخاب ویدئو (حداکثر ۵۰ مگابایت)</label>
+<input id="file" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/3gpp">
+<button id="go">بارگذاری و ساخت لینک</button>
+<div id="msg" role="status" aria-live="polite"></div>
+<p class="hint">لینک پس از ۷ روز منقضی می‌شود. با اولین شروع تماشا قفل خواهد شد.</p>
+</main>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.89.0";
+const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview";
+const client=createClient("https://orcchckmudqdkfnqbgyx.supabase.co","sb_publishable_ALhQSrofmdYd6cxKuH4zVA_UYsGvb_u");
+const $=s=>document.querySelector(s);
+$("#go").onclick=async()=>{
+ const f=$("#file").files[0],p=$("#pw").value.trim(),m=$("#msg"),b=$("#go");
+ if(!f||!p){m.textContent="رمز مدیریت را وارد کنید و یک ویدئو انتخاب کنید.";return}
+ if(f.size<1||f.size>52428800){m.textContent="حجم فایل باید کمتر از ۵۰ مگابایت باشد.";return}
+ if(!["video/mp4","video/webm","video/quicktime","video/x-m4v","video/3gpp"].includes(f.type)){m.textContent="این فرمت پشتیبانی نمی‌شود. MP4 یا WebM را امتحان کنید.";return}
+ b.disabled=true;
+ try{
+  m.textContent="در حال آماده‌سازی بارگذاری...";
+  let r=await fetch(API+"?action=upload-init",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({file_name:f.name,file_size:f.size,mime:f.type})});
+  let j=await r.json();if(!r.ok)throw Error(j.error||"آماده‌سازی بارگذاری ناموفق بود.");
+  m.textContent="در حال بارگذاری ویدئو...";
+  const up=await client.storage.from("oneview").uploadToSignedUrl(j.path,j.token,f,{contentType:f.type,upsert:false});
+  if(up.error)throw up.error;
+  m.textContent="در حال ساخت لینک...";
+  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,file_size:f.size})});
+  j=await r.json();if(!r.ok)throw Error(j.error||"ساخت لینک ناموفق بود.");
+  const a=document.createElement("a");a.href=j.url;a.textContent=j.url;a.target="_blank";a.rel="noopener";a.className="link";
+  m.replaceChildren(document.createTextNode("لینک آماده است؛ آن را فقط برای گیرنده بفرستید:"),a);
+  const c=document.createElement("button");c.className="copy";c.textContent="کپی لینک";c.onclick=async()=>{await navigator.clipboard.writeText(j.url);c.textContent="کپی شد";};m.append(c);
+ }catch(e){m.textContent="خطا: "+(e.message||"مشکلی رخ داد.");}
+ finally{b.disabled=false;}
+};
+</script></body></html>
