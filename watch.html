@@ -7,18 +7,57 @@ main{max-width:720px;margin:7vh auto;background:#fff;border:1px solid #e5e9ef;bo
 h1{font-size:24px;margin:0 0 10px}p{line-height:1.9;color:#566273}button{width:100%;font:inherit;border:0;border-radius:10px;padding:14px;background:#172033;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.55}
 video{display:none;width:100%;margin-top:18px;background:#111;border-radius:12px}#msg{overflow-wrap:anywhere}
 </style></head><body><main>
-<h1>ویدئوی خصوصی</h1><p id="msg">برای شروع تماشا دکمهٔ زیر را بزنید. با شروع تماشا، لینک برای استفادهٔ دوباره قفل می‌شود.</p>
-<button id="start">شروع تماشا</button><video id="v" controls playsinline preload="none"></video>
+<h1>ویدئوی خصوصی</h1><p id="msg">در حال بررسی لینک...</p>
+<button id="start" disabled>شروع تماشا</button><video id="v" controls playsinline preload="none"></video>
 </main><script>
-const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview",token=new URLSearchParams(location.search).get("t")||"";
+const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview";
+const token=new URLSearchParams(location.search).get("t")||"";
 const b=document.querySelector("#start"),m=document.querySelector("#msg"),v=document.querySelector("#v");
-b.onclick=async()=>{
- b.disabled=true;m.textContent="در حال بررسی لینک...";
+let visitorId="";
+function getVisitorId(){
+ const key="oneview-viewer-"+token;
  try{
-  const r=await fetch(API+"?action=claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token})});
-  const j=await r.json();if(!r.ok)throw Error(j.error||"این لینک قبلاً استفاده شده یا منقضی شده است.");
-  v.src=j.url;v.style.display="block";m.textContent="لینک فعال شد. برای پخش، دکمهٔ پخش ویدئو را بزنید.";
-  v.load();
- }catch(e){m.textContent=e.message||"امکان بازکردن ویدئو وجود ندارد.";b.disabled=false;}
+  let id=localStorage.getItem(key);
+  if(!id){id=crypto.randomUUID();localStorage.setItem(key,id);}
+  return id;
+ }catch(e){return crypto.randomUUID();}
+}
+function deviceInfo(){
+ const ua=navigator.userAgent||"";
+ let browser="مرورگر نامشخص";
+ if(/Edg\//.test(ua))browser="Microsoft Edge";
+ else if(/Firefox\//.test(ua))browser="Firefox";
+ else if(/SamsungBrowser\//.test(ua))browser="Samsung Internet";
+ else if(/OPR\//.test(ua))browser="Opera";
+ else if(/Chrome\//.test(ua))browser="Chrome";
+ else if(/Safari\//.test(ua))browser="Safari";
+ let os="سیستم‌عامل نامشخص";
+ if(/Android/i.test(ua))os="Android";
+ else if(/iPhone|iPad|iPod/i.test(ua))os="iOS";
+ else if(/Windows/i.test(ua))os="Windows";
+ else if(/Mac OS X|Macintosh/i.test(ua))os="macOS";
+ else if(/Linux/i.test(ua))os="Linux";
+ const platform=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"نامشخص";
+ return {user_agent:ua,browser,operating_system:os,platform};
+}
+async function initialize(){
+ if(!/^[a-f0-9]{64}$/.test(token)){m.textContent="لینک معتبر نیست.";return;}
+ visitorId=getVisitorId();
+ try{
+  const r=await fetch(API+"?action=visit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId,...deviceInfo()})});
+  const j=await r.json();if(!r.ok)throw Error(j.error||"این لینک معتبر نیست یا منقضی شده است.");
+  if(j.already_viewed){m.textContent="این مرورگر قبلاً تماشای این ویدئو را شروع کرده است؛ امکان تماشای دوباره وجود ندارد.";return;}
+  m.textContent="لینک معتبر است. برای شروع تماشا دکمه زیر را بزنید.";
+  b.disabled=false;
+ }catch(e){m.textContent=e.message||"بررسی لینک ناموفق بود.";}
+}
+b.onclick=async()=>{
+ b.disabled=true;m.textContent="در حال فعال‌کردن پخش...";
+ try{
+  const r=await fetch(API+"?action=claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId})});
+  const j=await r.json();if(!r.ok)throw Error(j.error||"این مرورگر قبلاً ویدئو را تماشا کرده یا لینک منقضی شده است.");
+  v.src=j.url;v.style.display="block";m.textContent="تماشا فعال شد. لینک در این مرورگر دوباره قابل استفاده نیست.";v.load();
+ }catch(e){m.textContent=e.message||"امکان بازکردن ویدئو وجود ندارد.";}
 };
+initialize();
 </script></body></html>
