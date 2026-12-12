@@ -38,7 +38,26 @@ function deviceInfo(){
  else if(/Mac OS X|Macintosh/i.test(ua))os="macOS";
  else if(/Linux/i.test(ua))os="Linux";
  const platform=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"نامشخص";
- return {user_agent:ua,browser,operating_system:os,platform};
+ const referrer=document.referrer||"";
+ let referrerHost="";
+ try{if(referrer)referrerHost=new URL(referrer).hostname.toLowerCase();}catch(e){}
+ const hay=(ua+" "+referrerHost).toLowerCase();
+ let source="نامشخص";
+ if(/telegram/.test(hay))source="تلگرام";
+ else if(/instagram/.test(hay))source="اینستاگرام";
+ else if(/whatsapp|wa\.me/.test(hay))source="واتساپ";
+ else if(/facebook|fb\.com|fbav|fban/.test(hay))source="فیسبوک";
+ else if(/t\.co|twitter|x\.com/.test(hay))source="ایکس (توییتر)";
+ else if(/tiktok/.test(hay))source="تیک‌تاک";
+ else if(/snapchat/.test(hay))source="اسنپ‌چت";
+ else if(/linkedin/.test(hay))source="لینکدین";
+ else if(/discord/.test(hay))source="دیسکورد";
+ else if(/youtube|youtu\.be/.test(hay))source="یوتیوب";
+ else if(/google\./.test(hay))source="گوگل";
+ else if(/bing\./.test(hay))source="بینگ";
+ else if(referrerHost)source="وب‌سایت دیگر";
+ else source="نامشخص (مبدأ پنهان یا مستقیم)";
+ return {user_agent:ua,browser,operating_system:os,platform,source_app:source,referrer_host:referrerHost};
 }
 v.addEventListener("timeupdate",()=>{
  if(!playbackEnded && Number.isFinite(v.currentTime)) furthestTime=Math.max(furthestTime,v.currentTime);
