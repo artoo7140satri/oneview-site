@@ -23,6 +23,7 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 <p class="hint">لینک پس از ۷ روز منقضی می‌شود. با اولین شروع تماشا قفل خواهد شد.</p>
 </main>
 <script>
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.89.0";
 (function(){
 "use strict";
 const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview";
@@ -43,9 +44,9 @@ button.addEventListener("click", async function(){
   let r=await fetch(API+"?action=upload-init",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({file_name:f.name,file_size:f.size,mime:f.type})});
   let j=await r.json(); if(!r.ok) throw Error(j.error||"آماده‌سازی بارگذاری ناموفق بود.");
   msg.textContent="رمز تأیید شد؛ در حال بارگذاری ویدئو...";
-  const uploadUrl=SUPABASE+"/storage/v1/object/upload/sign/oneview/"+j.path.split("/").map(encodeURIComponent).join("/")+"?token="+encodeURIComponent(j.token);
-  const up=await fetch(uploadUrl,{method:"PUT",headers:{"content-type":f.type,"apikey":PUBLIC_KEY,"authorization":"Bearer "+j.authorization},body:f});
-  if(!up.ok){let detail=await up.text();throw Error("بارگذاری ناموفق بود: "+detail.slice(0,240));}
+  const storageClient=createClient(SUPABASE,PUBLIC_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {error:uploadError}=await storageClient.storage.from("oneview").uploadToSignedUrl(j.path,j.token,f,{contentType:f.type,upsert:false});
+  if(uploadError) throw Error("بارگذاری ناموفق بود: "+uploadError.message);
   msg.textContent="بارگذاری انجام شد؛ در حال ساخت لینک یک‌بارمصرف...";
   r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,file_size:f.size})});
   j=await r.json(); if(!r.ok) throw Error(j.error||"ساخت لینک ناموفق بود.");
