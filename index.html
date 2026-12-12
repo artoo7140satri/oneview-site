@@ -154,7 +154,7 @@ function renderSelectedStats(){
   extend.addEventListener("click",async()=>{
    if(!expiryInput.value){alert("تاریخ و ساعت جدید را انتخاب کنید.");return;}
    const dt=new Date(expiryInput.value);
-   if(!Number.isFinite(dt.getTime())||dt.getTime()<=Date.now()){alert("تاریخ جدید باید در آینده باشد.");return;}
+   if(!Number.isFinite(dt.getTime())||dt.getTime()<=new Date(v.expires_at).getTime()){alert("برای تمدید، تاریخ جدید باید بعد از تاریخ انقضای فعلی باشد.");return;}
    extend.disabled=true;
    try{await manageOne(v,"extend",{expires_at:dt.toISOString()});renderSelectedStats();}
    catch(e){alert(e.message);extend.disabled=false;}
