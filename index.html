@@ -100,7 +100,7 @@ $("#statsBtn").addEventListener("click",async()=>{
    add(card,"div","جزئیات مراجعه‌ها:","hint");
    (v.events||[]).forEach(e=>{
     const label=e.event_type==="watch_started"?"شروع تماشا":"بازکردن لینک";
-    add(card,"div",label+" — "+(e.browser||"نامشخص")+" / "+(e.operating_system||"نامشخص")+" / "+(e.platform||"نامشخص")+" — "+new Date(e.created_at).toLocaleString("fa-IR"),"event");
+    add(card,"div",label+" — "+(e.browser||"نامشخص")+" / "+(e.operating_system||"نامشخص")+" / "+(e.platform||"نامشخص")+" | منبع: "+(e.source_app||"نامشخص")+(e.referrer_host?" ("+e.referrer_host+")":"")+" — "+new Date(e.created_at).toLocaleString("fa-IR"),"event");
    });
   });
  }catch(e){out.textContent="خطا: "+e.message;}
