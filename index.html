@@ -18,34 +18,42 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 <label for="pw">رمز مدیریت</label><input id="pw" type="password" autocomplete="current-password" placeholder="رمز مدیریت">
 <label for="file">انتخاب ویدئو (حداکثر ۵۰ مگابایت)</label>
 <input id="file" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/3gpp">
-<button id="go">بارگذاری و ساخت لینک</button>
-<div id="msg" role="status" aria-live="polite"></div>
+<button id="go" type="button">بارگذاری و ساخت لینک</button>
+<div id="msg" role="status" aria-live="polite">صفحه آماده است. ابتدا رمز و سپس ویدئو را انتخاب کنید.</div>
 <p class="hint">لینک پس از ۷ روز منقضی می‌شود. با اولین شروع تماشا قفل خواهد شد.</p>
 </main>
-<script type="module">
+<script>
+(function(){
+"use strict";
 const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview";
+const SUPABASE="https://orcchckmudqdkfnqbgyx.supabase.co";
+const PUBLIC_KEY="sb_publishable_ALhQSrofmdYd6cxKuH4zVA_UYsGvb_u";
 const $=s=>document.querySelector(s);
-$("#go").onclick=async()=>{
- const f=$("#file").files[0],p=$("#pw").value.trim(),m=$("#msg"),b=$("#go");
- if(!f||!p){m.textContent="رمز مدیریت را وارد کنید و یک ویدئو انتخاب کنید.";return}
- if(f.size<1||f.size>52428800){m.textContent="حجم فایل باید کمتر از ۵۰ مگابایت باشد.";return}
- if(!["video/mp4","video/webm","video/quicktime","video/x-m4v","video/3gpp"].includes(f.type)){m.textContent="این فرمت پشتیبانی نمی‌شود. MP4 یا WebM را امتحان کنید.";return}
- b.disabled=true;
+const button=$("#go"), msg=$("#msg");
+button.addEventListener("click", async function(){
+ const f=$("#file").files[0], p=$("#pw").value.trim();
+ if(!p){msg.textContent="لطفاً رمز مدیریت را وارد کنید.";return;}
+ if(!f){msg.textContent="رمز وارد شد. حالا لطفاً یک ویدئو انتخاب کنید.";return;}
+ if(f.size<1||f.size>52428800){msg.textContent="حجم فایل باید بیشتر از صفر و حداکثر ۵۰ مگابایت باشد.";return;}
+ const allowed=["video/mp4","video/webm","video/quicktime","video/x-m4v","video/3gpp"];
+ if(!allowed.includes(f.type)){msg.textContent="این فرمت پشتیبانی نمی‌شود. لطفاً MP4 یا WebM انتخاب کنید.";return;}
+ button.disabled=true;
  try{
-  m.textContent="در حال آماده‌سازی بارگذاری...";
+  msg.textContent="در حال بررسی رمز و آماده‌سازی بارگذاری...";
   let r=await fetch(API+"?action=upload-init",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({file_name:f.name,file_size:f.size,mime:f.type})});
-  let j=await r.json();if(!r.ok)throw Error(j.error||"آماده‌سازی بارگذاری ناموفق بود.");
-  m.textContent="در حال بارگذاری ویدئو...";
-  const uploadUrl="https://orcchckmudqdkfnqbgyx.supabase.co/storage/v1/object/upload/sign/oneview/"+encodeURIComponent(j.path)+"?token="+encodeURIComponent(j.token);
-  const uploadResponse=await fetch(uploadUrl,{method:"POST",headers:{"apikey":"sb_publishable_ALhQSrofmdYd6cxKuH4zVA_UYsGvb_u","content-type":f.type,"x-upsert":"false"},body:f});
-  if(!uploadResponse.ok){let detail="";try{const err=await uploadResponse.json();detail=err.message||err.error||""}catch{}throw Error(detail||"بارگذاری ویدئو ناموفق بود.");}
-  m.textContent="در حال ساخت لینک...";
+  let j=await r.json(); if(!r.ok) throw Error(j.error||"آماده‌سازی بارگذاری ناموفق بود.");
+  msg.textContent="رمز تأیید شد؛ در حال بارگذاری ویدئو...";
+  const uploadUrl=SUPABASE+"/storage/v1/object/upload/sign/"+j.path.split("/").map(encodeURIComponent).join("/")+"?token="+encodeURIComponent(j.token);
+  const up=await fetch(uploadUrl,{method:"POST",headers:{"apikey":PUBLIC_KEY,"authorization":"Bearer "+PUBLIC_KEY,"content-type":f.type,"x-upsert":"false"},body:f});
+  if(!up.ok){let detail=await up.text();throw Error("بارگذاری ناموفق بود: "+detail.slice(0,240));}
+  msg.textContent="بارگذاری انجام شد؛ در حال ساخت لینک یک‌بارمصرف...";
   r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,file_size:f.size})});
-  j=await r.json();if(!r.ok)throw Error(j.error||"ساخت لینک ناموفق بود.");
+  j=await r.json(); if(!r.ok) throw Error(j.error||"ساخت لینک ناموفق بود.");
   const a=document.createElement("a");a.href=j.url;a.textContent=j.url;a.target="_blank";a.rel="noopener";a.className="link";
-  m.replaceChildren(document.createTextNode("لینک آماده است؛ آن را فقط برای گیرنده بفرستید:"),a);
-  const c=document.createElement("button");c.className="copy";c.textContent="کپی لینک";c.onclick=async()=>{await navigator.clipboard.writeText(j.url);c.textContent="کپی شد";};m.append(c);
- }catch(e){m.textContent="خطا: "+(e.message||"مشکلی رخ داد.");}
- finally{b.disabled=false;}
-};
+  msg.replaceChildren(document.createTextNode("لینک آماده است؛ آن را فقط برای گیرنده بفرستید:"),a);
+  const c=document.createElement("button");c.type="button";c.className="copy";c.textContent="کپی لینک";c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(j.url);c.textContent="کپی شد";}catch(e){c.textContent="لطفاً لینک را لمس و کپی کنید";}});msg.append(c);
+ }catch(e){msg.textContent="خطا: "+(e.message||"مشکلی رخ داد. اگر اتصال اینترنت ناپایدار است دوباره تلاش کنید.");}
+ finally{button.disabled=false;}
+});
+})();
 </script></body></html>
