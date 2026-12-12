@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><title>OneView | تماشای خصوصی</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px 16px;background:#f2f4f7;color:#182230;font-family:Tahoma,Arial,sans-serif}
+main{max-width:720px;margin:7vh auto;background:#fff;border:1px solid #e5e9ef;border-radius:18px;padding:26px;box-shadow:0 12px 36px #17203312}
+h1{font-size:24px;margin:0 0 10px}p{line-height:1.9;color:#566273}button{width:100%;font:inherit;border:0;border-radius:10px;padding:14px;background:#172033;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.55}
+video{display:none;width:100%;margin-top:18px;background:#111;border-radius:12px}#msg{overflow-wrap:anywhere}
+</style></head><body><main>
+<h1>ویدئوی خصوصی</h1><p id="msg">برای شروع تماشا دکمهٔ زیر را بزنید. با شروع تماشا، لینک برای استفادهٔ دوباره قفل می‌شود.</p>
+<button id="start">شروع تماشا</button><video id="v" controls playsinline preload="none"></video>
+</main><script>
+const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview",token=new URLSearchParams(location.search).get("t")||"";
+const b=document.querySelector("#start"),m=document.querySelector("#msg"),v=document.querySelector("#v");
+b.onclick=async()=>{
+ b.disabled=true;m.textContent="در حال بررسی لینک...";
+ try{
+  const r=await fetch(API+"?action=claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token})});
+  const j=await r.json();if(!r.ok)throw Error(j.error||"این لینک قبلاً استفاده شده یا منقضی شده است.");
+  v.src=j.url;v.style.display="block";m.textContent="لینک فعال شد. برای پخش، دکمهٔ پخش ویدئو را بزنید.";
+  v.load();
+ }catch(e){m.textContent=e.message||"امکان بازکردن ویدئو وجود ندارد.";b.disabled=false;}
+};
+</script></body></html>
