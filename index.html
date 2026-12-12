@@ -26,6 +26,12 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 <textarea id="publicSources" maxlength="8000" placeholder="https://www.instagram.com/yourpage/&#10;https://www.facebook.com/yourpage/"></textarea>
 <p class="hint">برای هر آدرس، یک لینک مستقل ساخته می‌شود. فقط آدرس صفحه‌های Instagram و Facebook را وارد کنید؛ حداکثر ۲۰ آدرس.</p>
 </div>
+<div id="publicLimitBox" hidden>
+<label for="maxViewers">حداکثر تعداد تماشاگر برای هر لینک عمومی</label>
+<select id="maxViewers"><option value="5">۵ نفر</option><option value="10" selected>۱۰ نفر</option><option value="20">۲۰ نفر</option><option value="50">۵۰ نفر</option><option value="100">۱۰۰ نفر</option><option value="custom">تعداد دلخواه</option><option value="unlimited">نامحدود</option></select>
+<div id="customMaxViewersBox" hidden><label for="customMaxViewers">تعداد دلخواه (۱ تا ۱۰۰۰۰)</label><input id="customMaxViewers" type="number" min="1" max="10000" step="1" value="10"></div>
+<p class="hint">این سقف برای هر لینک جداگانه است؛ مثلاً لینک اینستاگرام و فیسبوک هرکدام ظرفیت مستقل دارند. فقط شروع تماشا ظرفیت را مصرف می‌کند.</p>
+</div>
 <label for="videoTitle">نام ویدئو برای آمار و مدیریت</label>
 <input id="videoTitle" type="text" maxlength="100" placeholder="مثلاً: معرفی محصول - قسمت اول" autocomplete="off">
 <label for="file">انتخاب ویدئو (حداکثر ۵۰ مگابایت)</label>
@@ -55,7 +61,10 @@ const PUBLIC_KEY="sb_publishable_ALhQSrofmdYd6cxKuH4zVA_UYsGvb_u";
 const $=s=>document.querySelector(s);
 const button=$("#go"),msg=$("#msg"),expiry=$("#expiry"),customBox=$("#customBox"),durationBox=$("#durationBox");
 expiry.addEventListener("change",()=>{customBox.hidden=expiry.value!=="custom";durationBox.hidden=expiry.value!=="duration";});
-const modeSelect=$("#mode"),publicSourcesBox=$("#publicSourcesBox");modeSelect.addEventListener("change",()=>{publicSourcesBox.hidden=modeSelect.value!=="public";});
+const modeSelect=$("#mode"),publicSourcesBox=$("#publicSourcesBox"),publicLimitBox=$("#publicLimitBox"),maxViewersSelect=$("#maxViewers"),customMaxViewersBox=$("#customMaxViewersBox");
+function syncPublicOptions(){const isPublic=modeSelect.value==="public";publicSourcesBox.hidden=!isPublic;publicLimitBox.hidden=!isPublic;customMaxViewersBox.hidden=maxViewersSelect.value!=="custom";}
+modeSelect.addEventListener("change",syncPublicOptions);
+maxViewersSelect.addEventListener("change",syncPublicOptions);
 function expiryDate(){
  if(expiry.value==="duration"){
   const amount=Number($("#durationAmount").value),unit=$("#durationUnit").value;
@@ -77,6 +86,11 @@ function expiryDate(){
 button.addEventListener("click",async function(){
  const f=$("#file").files[0],p=$("#pw").value.trim(),videoTitle=$("#videoTitle").value.trim();
  const accessMode=$("#mode").value;const publishSources=$("#publicSources").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(accessMode==="public"&&(publishSources.length<1||publishSources.length>20)){msg.textContent="برای انتشار عمومی حداقل یک و حداکثر ۲۰ آدرس صفحه را وارد کنید؛ هر آدرس در یک خط.";return;}
+ let maxViewers=null;
+ if(accessMode==="public"&&maxViewersSelect.value!=="unlimited"){
+  if(maxViewersSelect.value==="custom"){maxViewers=Number($("#customMaxViewers").value);if(!Number.isInteger(maxViewers)||maxViewers<1||maxViewers>10000){msg.textContent="تعداد تماشاگر باید عددی بین ۱ تا ۱۰۰۰۰ باشد.";return;}}
+  else maxViewers=Number(maxViewersSelect.value);
+ }
  if(!p){msg.textContent="لطفاً رمز مدیریت را وارد کنید.";return;}
  if(!videoTitle){msg.textContent="لطفاً برای ویدئو یک نام وارد کنید.";return;}
  if(!f){msg.textContent="لطفاً یک ویدئو انتخاب کنید.";return;}
@@ -94,10 +108,10 @@ button.addEventListener("click",async function(){
   const {error:uploadError}=await storageClient.storage.from("oneview").uploadToSignedUrl(j.path,j.token,f,{contentType:f.type,upsert:false});
   if(uploadError)throw Error("بارگذاری ناموفق بود: "+uploadError.message);
   msg.textContent="بارگذاری انجام شد؛ در حال ساخت لینک...";
-  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,video_title:videoTitle,file_size:f.size,expires_at:expiresAt,access_mode:accessMode,publish_sources:accessMode==="public"?publishSources:[]})});
+  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,video_title:videoTitle,file_size:f.size,expires_at:expiresAt,access_mode:accessMode,publish_sources:accessMode==="public"?publishSources:[],max_viewers:maxViewers})});
   j=await r.json();if(!r.ok)throw Error(j.error||"ساخت لینک ناموفق بود.");
   const date=new Date(j.expires_at).toLocaleString("fa-IR");const createdLinks=Array.isArray(j.links)&&j.links.length?j.links:[{url:j.url,source_url:""}];
-  msg.replaceChildren(document.createTextNode((accessMode==="private"?"لینک خصوصی آماده است. اولین مرورگر که تماشا را شروع کند، لینک را مصرف می‌کند. ":"لینک‌های عمومی آماده‌اند؛ هر لینک مخصوص یکی از صفحه‌های واردشده است و فقط Chrome مجاز به تماشاست. ")+"تاریخ انقضا: "+date));
+  msg.replaceChildren(document.createTextNode((accessMode==="private"?"لینک خصوصی آماده است. اولین مرورگر که تماشا را شروع کند، لینک را مصرف می‌کند. ":"لینک‌های عمومی آماده‌اند؛ هر لینک مخصوص یکی از صفحه‌های واردشده است و فقط Chrome مجاز به تماشاست. سقف هر لینک: "+(maxViewers===null?"نامحدود":maxViewers+" نفر")+". ")+"تاریخ انقضا: "+date));
   createdLinks.forEach((item,i)=>{const block=document.createElement("div");block.style.marginTop="14px";let label="لینک خصوصی";if(item.source_url){try{label="لینک "+(i+1)+" — "+new URL(item.source_url).hostname+" — "+item.source_url;}catch(e){label="لینک "+(i+1);}}const heading=document.createElement("div");heading.textContent=label;heading.style.fontWeight="700";heading.style.marginBottom="6px";const a=document.createElement("a");a.href=item.url;a.textContent=item.url;a.target="_blank";a.rel="noopener";a.className="link";const c=document.createElement("button");c.type="button";c.className="secondary";c.textContent="کپی این لینک";c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(item.url);c.textContent="کپی شد";}catch(e){c.textContent="لطفاً لینک را لمس و کپی کنید";}});block.append(heading,a,c);msg.append(block);});
  }catch(e){msg.textContent="خطا: "+(e.message||"مشکلی رخ داد. اگر اتصال اینترنت ناپایدار است دوباره تلاش کنید.");}
  finally{button.disabled=false;}
@@ -125,7 +139,7 @@ function renderSelectedStats(){
   const card=add(out,"section",undefined,"video-stat");
   add(card,"strong",v.video_title||v.file_name||"ویدئو");
   add(card,"div","نام فایل: "+(v.file_name||"نامشخص"),"hint");if(v.publish_source_url)add(card,"div","صفحه انتشار: "+v.publish_source_url,"event");
-  add(card,"div","بازدید صفحه: "+v.page_views+" | شروع تماشا: "+v.watch_starts);
+  add(card,"div","بازدید صفحه: "+v.page_views+" | شروع تماشا: "+v.watch_starts+" / سقف: "+(v.access_mode==="public"?(v.max_viewers===null?"نامحدود":v.max_viewers+" نفر"):"یک مرورگر"));
   add(card,"div","وضعیت لینک: "+({active:"فعال",paused:"متوقف موقت",revoked:"لغوشده"}[v.link_status]||"نامشخص"),"hint status-"+(v.link_status||"active"));
   add(card,"div","انقضا: "+new Date(v.expires_at).toLocaleString("fa-IR"),"hint");
   add(card,"div","تاریخ ساخت: "+new Date(v.created_at).toLocaleString("fa-IR"),"hint");
