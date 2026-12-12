@@ -17,18 +17,19 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 .pill{display:inline-block;background:#edf1f5;border-radius:20px;padding:3px 8px;margin:3px;font-size:12px}
 </style></head>
 <body><main>
-<h1>OneView</h1><p>ویدئوی خود را خصوصی ارسال کنید و یک لینک مشترک برای گیرندگان بسازید. هر مرورگر فقط یک بار می‌تواند تماشا را شروع کند.</p>
+<h1>OneView</h1><p>ویدئو را بارگذاری کنید و روش انتشار را انتخاب کنید: لینک خصوصی یک‌بارمصرف یا لینک عمومی مخصوص Chrome.</p>
 <label for="pw">رمز مدیریت</label><input id="pw" type="password" autocomplete="current-password" placeholder="رمز مدیریت">
 <label for="mode">نوع انتشار</label>
 <select id="mode"><option value="private" selected>ارسال خصوصی — فقط اولین مرورگر یک بار</option><option value="public">انتشار عمومی — فقط Chrome، هر مرورگر یک بار</option></select>
 <label for="file">انتخاب ویدئو (حداکثر ۵۰ مگابایت)</label>
 <input id="file" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/3gpp">
 <label for="expiry">مدت اعتبار لینک</label>
-<select id="expiry"><option value="d:1">۱ روز</option><option value="d:3">۳ روز</option><option value="d:7" selected>۷ روز</option><option value="d:14">۱۴ روز</option><option value="d:30">۳۰ روز</option><option value="h:1">۱ ساعت</option><option value="h:3">۳ ساعت</option><option value="h:6">۶ ساعت</option><option value="m:5">۵ دقیقه</option><option value="m:15">۱۵ دقیقه</option><option value="m:30">۳۰ دقیقه</option><option value="m:60">۶۰ دقیقه</option><option value="custom">تاریخ و ساعت دلخواه</option></select>
+<select id="expiry"><option value="d:1">۱ روز</option><option value="d:3">۳ روز</option><option value="d:7" selected>۷ روز</option><option value="d:14">۱۴ روز</option><option value="d:30">۳۰ روز</option><option value="h:1">۱ ساعت</option><option value="h:3">۳ ساعت</option><option value="h:6">۶ ساعت</option><option value="m:5">۵ دقیقه</option><option value="m:15">۱۵ دقیقه</option><option value="m:30">۳۰ دقیقه</option><option value="m:60">۶۰ دقیقه</option><option value="duration">مدت دلخواه با عدد و واحد</option><option value="custom">تاریخ و ساعت مشخص</option></select>
+<div id="durationBox" hidden><label for="durationAmount">مقدار مدت</label><input id="durationAmount" type="number" min="1" max="525600" step="1" value="15"><label for="durationUnit">واحد</label><select id="durationUnit"><option value="m">دقیقه</option><option value="h">ساعت</option><option value="d">روز</option></select></div>
 <div id="customBox" hidden><label for="customDate">تاریخ و ساعت پایان اعتبار</label><input id="customDate" type="datetime-local"></div>
 <button id="go" type="button">بارگذاری و ساخت لینک</button>
 <div id="msg" role="status" aria-live="polite">ابتدا رمز مدیریت و ویدئو را انتخاب کنید.</div>
-<p class="hint">یک لینک را می‌توان برای چند نفر فرستاد. بازدید هر مرورگر جداگانه ثبت می‌شود. انقضا از زمان ساخت لینک محاسبه می‌شود.</p>
+<p class="hint">در حالت خصوصی فقط اولین مرورگری که تماشا را شروع کند لینک را مصرف می‌کند. در حالت عمومی، فقط Chrome مجاز است و هر مرورگر Chrome یک بار می‌تواند تماشا کند. زمان دلخواه بر اساس ساعت محلی دستگاه مدیریت تعیین و به‌صورت دقیق در سرور ذخیره می‌شود.</p>
 <hr style="border:0;border-top:1px solid #e7ebf0;margin:26px 0">
 <h2>آمار بازدیدها</h2>
 <p class="hint">برای دیدن آمار، رمز مدیریت را وارد کنید و دکمه زیر را بزنید. IP افراد ذخیره نمی‌شود؛ اطلاعات مرورگر، سیستم‌عامل و پلتفرم نمایش داده می‌شود.</p>
@@ -43,9 +44,15 @@ const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview";
 const SUPABASE="https://orcchckmudqdkfnqbgyx.supabase.co";
 const PUBLIC_KEY="sb_publishable_ALhQSrofmdYd6cxKuH4zVA_UYsGvb_u";
 const $=s=>document.querySelector(s);
-const button=$("#go"),msg=$("#msg"),expiry=$("#expiry"),customBox=$("#customBox");
-expiry.addEventListener("change",()=>{customBox.hidden=expiry.value!=="custom";});
+const button=$("#go"),msg=$("#msg"),expiry=$("#expiry"),customBox=$("#customBox"),durationBox=$("#durationBox");
+expiry.addEventListener("change",()=>{customBox.hidden=expiry.value!=="custom";durationBox.hidden=expiry.value!=="duration";});
 function expiryDate(){
+ if(expiry.value==="duration"){
+  const amount=Number($("#durationAmount").value),unit=$("#durationUnit").value;
+  if(!Number.isInteger(amount)||amount<1||amount>525600) throw Error("مدت دلخواه باید عددی بین ۱ تا ۵۲۵۶۰۰ باشد.");
+  const factor=unit==="d"?86400000:unit==="h"?3600000:60000;
+  return new Date(Date.now()+amount*factor).toISOString();
+ }
  if(expiry.value==="custom"){
   const d=$("#customDate").value;
   if(!d) throw Error("لطفاً تاریخ و ساعت انقضا را انتخاب کنید.");
