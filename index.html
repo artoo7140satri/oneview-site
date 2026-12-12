@@ -15,6 +15,9 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 .video-stat{border:1px solid #e3e8ef;border-radius:12px;padding:14px;margin:12px 0;background:#fbfcfd}
 .event{font-size:12px;color:#586273;border-top:1px solid #e7ebf0;padding:8px 0;line-height:1.8}\n.management{border-top:1px solid #e7ebf0;margin-top:12px;padding-top:10px}.management button{width:auto;min-width:110px;margin:6px 4px 0 0;padding:9px 12px;font-size:13px}.management input{width:100%;margin-top:8px;padding:10px}.management .danger{background:#8b2635;color:#fff}.status-active{color:#16794a}.status-paused{color:#9a6500}.status-revoked{color:#9b2635}
 .pill{display:inline-block;background:#edf1f5;border-radius:20px;padding:3px 8px;margin:3px;font-size:12px}
+.source-entry{display:flex;gap:8px;align-items:center}.source-entry input{flex:1;min-width:0;direction:ltr;text-align:left}.source-entry button{width:auto;white-space:nowrap;flex-shrink:0}
+.source-item{display:flex;gap:8px;align-items:center;justify-content:space-between;background:#f4f6f9;border-radius:9px;padding:8px 10px;margin-top:8px;direction:ltr}
+.source-item span{overflow-wrap:anywhere;text-align:left;font-size:13px}.source-item button{width:auto;margin:0;padding:7px 10px;background:#8b2635;font-size:12px;flex-shrink:0}
 </style></head>
 <body><main>
 <h1>OneView</h1><p>ویدئو را بارگذاری کنید و روش انتشار را انتخاب کنید: لینک خصوصی یک‌بارمصرف یا لینک عمومی مخصوص Chrome.</p>
@@ -22,9 +25,10 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 <label for="mode">نوع انتشار</label>
 <select id="mode"><option value="private" selected>ارسال خصوصی — فقط اولین مرورگر یک بار</option><option value="public">انتشار عمومی — فقط Chrome، هر مرورگر یک بار</option></select>
 <div id="publicSourcesBox" hidden>
-<label for="publicSources">آدرس صفحه‌هایی که لینک را در آن‌ها منتشر می‌کنید (هر آدرس در یک خط)</label>
-<textarea id="publicSources" maxlength="8000" placeholder="https://www.instagram.com/yourpage/&#10;https://www.facebook.com/yourpage/"></textarea>
-<p class="hint">برای هر آدرس، یک لینک مستقل ساخته می‌شود. فقط آدرس صفحه‌های Instagram و Facebook را وارد کنید؛ حداکثر ۲۰ آدرس.</p>
+<label for="publicSourceInput">آدرس صفحه اینستاگرام یا فیسبوک</label>
+<div class="source-entry"><input id="publicSourceInput" type="url" inputmode="url" placeholder="https://www.instagram.com/yourpage/"><button id="addSourceBtn" type="button" class="secondary">افزودن آدرس</button></div>
+<div id="publicSourcesList" aria-live="polite"></div>
+<p class="hint">هر آدرس را جداگانه وارد کنید و دکمه «افزودن آدرس» را بزنید. پس از افزودن، کادر خالی می‌شود. برای هر آدرس یک لینک مستقل ساخته می‌شود؛ حداکثر ۲۰ آدرس.</p>
 </div>
 <div id="publicLimitBox" hidden>
 <label for="maxViewers">حداکثر تعداد تماشاگر برای هر لینک عمومی</label>
@@ -62,6 +66,30 @@ const $=s=>document.querySelector(s);
 const button=$("#go"),msg=$("#msg"),expiry=$("#expiry"),customBox=$("#customBox"),durationBox=$("#durationBox");
 expiry.addEventListener("change",()=>{customBox.hidden=expiry.value!=="custom";durationBox.hidden=expiry.value!=="duration";});
 const modeSelect=$("#mode"),publicSourcesBox=$("#publicSourcesBox"),publicLimitBox=$("#publicLimitBox"),maxViewersSelect=$("#maxViewers"),customMaxViewersBox=$("#customMaxViewersBox");
+const publishSources=[];
+const sourceInput=$("#publicSourceInput"),sourceList=$("#publicSourcesList");
+function renderPublishSources(){
+ sourceList.replaceChildren();
+ publishSources.forEach((url,index)=>{
+  const item=document.createElement("div");item.className="source-item";
+  const label=document.createElement("span");label.textContent=url;
+  const remove=document.createElement("button");remove.type="button";remove.textContent="حذف";
+  remove.addEventListener("click",()=>{publishSources.splice(index,1);renderPublishSources();});
+  item.append(label,remove);sourceList.append(item);
+ });
+}
+function addPublishSource(){
+ const value=sourceInput.value.trim();
+ if(!value){sourceInput.focus();return;}
+ let parsed;try{parsed=new URL(value);}catch(e){alert("لطفاً یک آدرس معتبر و کامل وارد کنید.");return;}
+ const host=parsed.hostname.toLowerCase();
+ if(parsed.protocol!=="https:"||!(host==="instagram.com"||host.endsWith(".instagram.com")||host==="facebook.com"||host.endsWith(".facebook.com"))){alert("فقط آدرس HTTPS صفحه‌های Instagram یا Facebook پذیرفته می‌شود.");return;}
+ if(publishSources.includes(value)){alert("این آدرس قبلاً اضافه شده است.");return;}
+ if(publishSources.length>=20){alert("حداکثر می‌توانید ۲۰ آدرس اضافه کنید.");return;}
+ publishSources.push(value);sourceInput.value="";renderPublishSources();sourceInput.focus();
+}
+$("#addSourceBtn").addEventListener("click",addPublishSource);
+sourceInput.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();addPublishSource();}});
 function syncPublicOptions(){const isPublic=modeSelect.value==="public";publicSourcesBox.hidden=!isPublic;publicLimitBox.hidden=!isPublic;customMaxViewersBox.hidden=maxViewersSelect.value!=="custom";}
 modeSelect.addEventListener("change",syncPublicOptions);
 maxViewersSelect.addEventListener("change",syncPublicOptions);
@@ -85,7 +113,7 @@ function expiryDate(){
 }
 button.addEventListener("click",async function(){
  const f=$("#file").files[0],p=$("#pw").value.trim(),videoTitle=$("#videoTitle").value.trim();
- const accessMode=$("#mode").value;const publishSources=$("#publicSources").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(accessMode==="public"&&(publishSources.length<1||publishSources.length>20)){msg.textContent="برای انتشار عمومی حداقل یک و حداکثر ۲۰ آدرس صفحه را وارد کنید؛ هر آدرس در یک خط.";return;}
+ const accessMode=$("#mode").value;if(accessMode==="public"&&(publishSources.length<1||publishSources.length>20)){msg.textContent="برای انتشار عمومی حداقل یک و حداکثر ۲۰ آدرس را با دکمه «افزودن آدرس» ثبت کنید.";return;}
  let maxViewers=null;
  if(accessMode==="public"&&maxViewersSelect.value!=="unlimited"){
   if(maxViewersSelect.value==="custom"){maxViewers=Number($("#customMaxViewers").value);if(!Number.isInteger(maxViewers)||maxViewers<1||maxViewers>10000){msg.textContent="تعداد تماشاگر باید عددی بین ۱ تا ۱۰۰۰۰ باشد.";return;}}
