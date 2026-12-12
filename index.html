@@ -44,7 +44,7 @@ button.addEventListener("click", async function(){
   let j=await r.json(); if(!r.ok) throw Error(j.error||"آماده‌سازی بارگذاری ناموفق بود.");
   msg.textContent="رمز تأیید شد؛ در حال بارگذاری ویدئو...";
   const uploadUrl=SUPABASE+"/storage/v1/object/upload/sign/"+j.path.split("/").map(encodeURIComponent).join("/")+"?token="+encodeURIComponent(j.token);
-  const up=await fetch(uploadUrl,{method:"POST",headers:{"apikey":PUBLIC_KEY,"authorization":"Bearer "+PUBLIC_KEY,"content-type":f.type,"x-upsert":"false"},body:f});
+  const up=await fetch(uploadUrl,{method:"PUT",headers:{"content-type":f.type},body:f});
   if(!up.ok){let detail=await up.text();throw Error("بارگذاری ناموفق بود: "+detail.slice(0,240));}
   msg.textContent="بارگذاری انجام شد؛ در حال ساخت لینک یک‌بارمصرف...";
   r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,file_size:f.size})});
