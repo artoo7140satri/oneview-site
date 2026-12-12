@@ -7,8 +7,8 @@
 :root{color-scheme:light}*{box-sizing:border-box}body{margin:0;padding:24px 16px;background:#f2f4f7;color:#182230;font-family:Tahoma,Arial,sans-serif}
 main{max-width:620px;margin:5vh auto;background:#fff;border:1px solid #e5e9ef;border-radius:18px;padding:24px;box-shadow:0 12px 36px #17203312}
 h1{font-size:25px;margin:0 0 8px}h2{font-size:19px;margin-top:24px}p{line-height:1.9;color:#566273}.hint{font-size:13px;color:#6b7280}
-label{display:block;margin-top:16px;font-weight:700;font-size:14px}input,select,button{width:100%;font:inherit;border-radius:10px;padding:13px;margin-top:8px}
-input,select{border:1px solid #ccd3dd;background:#fff}input[type=file]{font-size:13px}
+label{display:block;margin-top:16px;font-weight:700;font-size:14px}input,select,button,textarea{width:100%;font:inherit;border-radius:10px;padding:13px;margin-top:8px}
+input,select,textarea{border:1px solid #ccd3dd;background:#fff}textarea{min-height:116px;resize:vertical;direction:ltr;text-align:left;line-height:1.7}input[type=file]{font-size:13px}
 button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}button:disabled{opacity:.55;cursor:wait}
 .secondary{background:#e8edf4;color:#172033}#msg,#stats{overflow-wrap:anywhere;margin-top:14px;line-height:1.9}
 .link{direction:ltr;text-align:left;display:block;overflow-wrap:anywhere;background:#f4f6f9;padding:10px;border-radius:8px}
@@ -21,6 +21,11 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 <label for="pw">رمز مدیریت</label><input id="pw" type="password" autocomplete="current-password" placeholder="رمز مدیریت">
 <label for="mode">نوع انتشار</label>
 <select id="mode"><option value="private" selected>ارسال خصوصی — فقط اولین مرورگر یک بار</option><option value="public">انتشار عمومی — فقط Chrome، هر مرورگر یک بار</option></select>
+<div id="publicSourcesBox" hidden>
+<label for="publicSources">آدرس صفحه‌هایی که لینک را در آن‌ها منتشر می‌کنید (هر آدرس در یک خط)</label>
+<textarea id="publicSources" maxlength="8000" placeholder="https://www.instagram.com/yourpage/&#10;https://www.facebook.com/yourpage/"></textarea>
+<p class="hint">برای هر آدرس، یک لینک مستقل ساخته می‌شود. فقط آدرس صفحه‌های Instagram و Facebook را وارد کنید؛ حداکثر ۲۰ آدرس.</p>
+</div>
 <label for="videoTitle">نام ویدئو برای آمار و مدیریت</label>
 <input id="videoTitle" type="text" maxlength="100" placeholder="مثلاً: معرفی محصول - قسمت اول" autocomplete="off">
 <label for="file">انتخاب ویدئو (حداکثر ۵۰ مگابایت)</label>
@@ -50,6 +55,7 @@ const PUBLIC_KEY="sb_publishable_ALhQSrofmdYd6cxKuH4zVA_UYsGvb_u";
 const $=s=>document.querySelector(s);
 const button=$("#go"),msg=$("#msg"),expiry=$("#expiry"),customBox=$("#customBox"),durationBox=$("#durationBox");
 expiry.addEventListener("change",()=>{customBox.hidden=expiry.value!=="custom";durationBox.hidden=expiry.value!=="duration";});
+const modeSelect=$("#mode"),publicSourcesBox=$("#publicSourcesBox");modeSelect.addEventListener("change",()=>{publicSourcesBox.hidden=modeSelect.value!=="public";});
 function expiryDate(){
  if(expiry.value==="duration"){
   const amount=Number($("#durationAmount").value),unit=$("#durationUnit").value;
@@ -70,6 +76,7 @@ function expiryDate(){
 }
 button.addEventListener("click",async function(){
  const f=$("#file").files[0],p=$("#pw").value.trim(),videoTitle=$("#videoTitle").value.trim();
+ const accessMode=$("#mode").value;const publishSources=$("#publicSources").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(accessMode==="public"&&(publishSources.length<1||publishSources.length>20)){msg.textContent="برای انتشار عمومی حداقل یک و حداکثر ۲۰ آدرس صفحه را وارد کنید؛ هر آدرس در یک خط.";return;}
  if(!p){msg.textContent="لطفاً رمز مدیریت را وارد کنید.";return;}
  if(!videoTitle){msg.textContent="لطفاً برای ویدئو یک نام وارد کنید.";return;}
  if(!f){msg.textContent="لطفاً یک ویدئو انتخاب کنید.";return;}
@@ -87,12 +94,11 @@ button.addEventListener("click",async function(){
   const {error:uploadError}=await storageClient.storage.from("oneview").uploadToSignedUrl(j.path,j.token,f,{contentType:f.type,upsert:false});
   if(uploadError)throw Error("بارگذاری ناموفق بود: "+uploadError.message);
   msg.textContent="بارگذاری انجام شد؛ در حال ساخت لینک...";
-  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,video_title:videoTitle,file_size:f.size,expires_at:expiresAt,access_mode:$("#mode").value})});
+  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,video_title:videoTitle,file_size:f.size,expires_at:expiresAt,access_mode:accessMode,publish_sources:accessMode==="public"?publishSources:[]})});
   j=await r.json();if(!r.ok)throw Error(j.error||"ساخت لینک ناموفق بود.");
-  const a=document.createElement("a");a.href=j.url;a.textContent=j.url;a.target="_blank";a.rel="noopener";a.className="link";
-  const date=new Date(j.expires_at).toLocaleString("fa-IR");
-  msg.replaceChildren(document.createTextNode(($("#mode").value==="private"?"لینک خصوصی آماده است. اولین مرورگر که تماشا را شروع کند، لینک را مصرف می‌کند. ":"لینک عمومی آماده است؛ فقط Chrome مجاز به تماشاست و هر مرورگر فقط یک بار. ")+"تاریخ انقضا: "+date),a);
-  const c=document.createElement("button");c.type="button";c.className="secondary";c.textContent="کپی لینک";c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(j.url);c.textContent="کپی شد";}catch(e){c.textContent="لطفاً لینک را لمس و کپی کنید";}});msg.append(c);
+  const date=new Date(j.expires_at).toLocaleString("fa-IR");const createdLinks=Array.isArray(j.links)&&j.links.length?j.links:[{url:j.url,source_url:""}];
+  msg.replaceChildren(document.createTextNode((accessMode==="private"?"لینک خصوصی آماده است. اولین مرورگر که تماشا را شروع کند، لینک را مصرف می‌کند. ":"لینک‌های عمومی آماده‌اند؛ هر لینک مخصوص یکی از صفحه‌های واردشده است و فقط Chrome مجاز به تماشاست. ")+"تاریخ انقضا: "+date));
+  createdLinks.forEach((item,i)=>{const block=document.createElement("div");block.style.marginTop="14px";let label="لینک خصوصی";if(item.source_url){try{label="لینک "+(i+1)+" — "+new URL(item.source_url).hostname+" — "+item.source_url;}catch(e){label="لینک "+(i+1);}}const heading=document.createElement("div");heading.textContent=label;heading.style.fontWeight="700";heading.style.marginBottom="6px";const a=document.createElement("a");a.href=item.url;a.textContent=item.url;a.target="_blank";a.rel="noopener";a.className="link";const c=document.createElement("button");c.type="button";c.className="secondary";c.textContent="کپی این لینک";c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(item.url);c.textContent="کپی شد";}catch(e){c.textContent="لطفاً لینک را لمس و کپی کنید";}});block.append(heading,a,c);msg.append(block);});
  }catch(e){msg.textContent="خطا: "+(e.message||"مشکلی رخ داد. اگر اتصال اینترنت ناپایدار است دوباره تلاش کنید.");}
  finally{button.disabled=false;}
 });
@@ -106,7 +112,7 @@ function renderSelectedStats(){
  list.forEach(v=>{
   const card=add(out,"section",undefined,"video-stat");
   add(card,"strong",v.video_title||v.file_name||"ویدئو");
-  add(card,"div","نام فایل: "+(v.file_name||"نامشخص"),"hint");
+  add(card,"div","نام فایل: "+(v.file_name||"نامشخص"),"hint");if(v.publish_source_url)add(card,"div","صفحه انتشار: "+v.publish_source_url,"event");
   add(card,"div","بازدید صفحه: "+v.page_views+" | شروع تماشا: "+v.watch_starts);
   add(card,"div","انقضا: "+new Date(v.expires_at).toLocaleString("fa-IR"),"hint");
   add(card,"div","تاریخ ساخت: "+new Date(v.created_at).toLocaleString("fa-IR"),"hint");
@@ -130,7 +136,7 @@ $("#statsBtn").addEventListener("click",async()=>{
   if(!statsVideos.length){select.disabled=true;select.add(new Option("هنوز ویدئویی ثبت نشده است.",""));out.textContent="هنوز ویدئویی ثبت نشده است.";return;}
   select.disabled=false;
   select.add(new Option("همه ویدئوها",""));
-  statsVideos.forEach(v=>select.add(new Option((v.video_title||v.file_name||"ویدئو")+" — "+new Date(v.created_at).toLocaleDateString("fa-IR"),v.id)));
+  statsVideos.forEach(v=>select.add(new Option((v.video_title||v.file_name||"ویدئو")+(v.publish_source_url?" — "+v.publish_source_url:" — لینک خصوصی")+" — "+new Date(v.created_at).toLocaleDateString("fa-IR"),v.id)));
   select.value="";
   renderSelectedStats();
  }catch(e){out.textContent="خطا: "+e.message;}
