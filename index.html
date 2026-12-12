@@ -13,7 +13,7 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 .secondary{background:#e8edf4;color:#172033}#msg,#stats{overflow-wrap:anywhere;margin-top:14px;line-height:1.9}
 .link{direction:ltr;text-align:left;display:block;overflow-wrap:anywhere;background:#f4f6f9;padding:10px;border-radius:8px}
 .video-stat{border:1px solid #e3e8ef;border-radius:12px;padding:14px;margin:12px 0;background:#fbfcfd}
-.event{font-size:12px;color:#586273;border-top:1px solid #e7ebf0;padding:8px 0;line-height:1.8}
+.event{font-size:12px;color:#586273;border-top:1px solid #e7ebf0;padding:8px 0;line-height:1.8}\n.management{border-top:1px solid #e7ebf0;margin-top:12px;padding-top:10px}.management button{width:auto;min-width:110px;margin:6px 4px 0 0;padding:9px 12px;font-size:13px}.management input{width:100%;margin-top:8px;padding:10px}.management .danger{background:#8b2635;color:#fff}.status-active{color:#16794a}.status-paused{color:#9a6500}.status-revoked{color:#9b2635}
 .pill{display:inline-block;background:#edf1f5;border-radius:20px;padding:3px 8px;margin:3px;font-size:12px}
 </style></head>
 <body><main>
@@ -104,6 +104,18 @@ button.addEventListener("click",async function(){
 });
 function add(parent,tag,txt,cls){const el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;if(cls)el.className=cls;parent.append(el);return el;}
 let statsVideos=[];
+function localDateTimeValue(iso){
+ const d=new Date(iso);const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);
+ return local.toISOString().slice(0,16);
+}
+async function manageOne(video,operation,extra={}){
+ const p=$("#pw").value.trim(),out=$("#stats");
+ if(!p){out.textContent="ابتدا رمز مدیریت را وارد کنید.";return false;}
+ const r=await fetch(API+"?action=manage-link",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({video_id:video.id,operation,...extra})});
+ const j=await r.json();if(!r.ok)throw Error(j.error||"تغییر لینک ناموفق بود.");
+ if(j.video){video.link_status=j.video.link_status||video.link_status;video.expires_at=j.video.expires_at||video.expires_at;}
+ return true;
+}
 function renderSelectedStats(){
  const out=$("#stats"),chosen=$("#statsVideo").value;
  out.replaceChildren();
@@ -114,8 +126,39 @@ function renderSelectedStats(){
   add(card,"strong",v.video_title||v.file_name||"ویدئو");
   add(card,"div","نام فایل: "+(v.file_name||"نامشخص"),"hint");if(v.publish_source_url)add(card,"div","صفحه انتشار: "+v.publish_source_url,"event");
   add(card,"div","بازدید صفحه: "+v.page_views+" | شروع تماشا: "+v.watch_starts);
+  add(card,"div","وضعیت لینک: "+({active:"فعال",paused:"متوقف موقت",revoked:"لغوشده"}[v.link_status]||"نامشخص"),"hint status-"+(v.link_status||"active"));
   add(card,"div","انقضا: "+new Date(v.expires_at).toLocaleString("fa-IR"),"hint");
   add(card,"div","تاریخ ساخت: "+new Date(v.created_at).toLocaleString("fa-IR"),"hint");
+  const management=add(card,"div",undefined,"management");
+  add(management,"strong","مدیریت این لینک");
+  const toggle=add(management,"button",v.link_status==="paused"?"فعال‌سازی دوباره":"توقف موقت","secondary");
+  toggle.disabled=v.link_status==="revoked";
+  toggle.addEventListener("click",async()=>{
+   toggle.disabled=true;
+   try{await manageOne(v,v.link_status==="paused"?"resume":"pause");renderSelectedStats();}
+   catch(e){alert(e.message);toggle.disabled=false;}
+  });
+  const revoke=add(management,"button","لغو دائمی لینک","danger");
+  revoke.disabled=v.link_status==="revoked";
+  revoke.addEventListener("click",async()=>{
+   if(!confirm("این لینک برای همیشه غیرفعال شود؟ این عمل قابل بازگشت نیست."))return;
+   revoke.disabled=true;
+   try{await manageOne(v,"revoke");renderSelectedStats();}
+   catch(e){alert(e.message);revoke.disabled=false;}
+  });
+  const expiryInput=add(management,"input");
+  expiryInput.type="datetime-local";expiryInput.value=localDateTimeValue(v.expires_at);
+  expiryInput.disabled=v.link_status==="revoked";
+  const extend=add(management,"button","ثبت تاریخ انقضای جدید","secondary");
+  extend.disabled=v.link_status==="revoked";
+  extend.addEventListener("click",async()=>{
+   if(!expiryInput.value){alert("تاریخ و ساعت جدید را انتخاب کنید.");return;}
+   const dt=new Date(expiryInput.value);
+   if(!Number.isFinite(dt.getTime())||dt.getTime()<=Date.now()){alert("تاریخ جدید باید در آینده باشد.");return;}
+   extend.disabled=true;
+   try{await manageOne(v,"extend",{expires_at:dt.toISOString()});renderSelectedStats();}
+   catch(e){alert(e.message);extend.disabled=false;}
+  });
   add(card,"div","جزئیات مراجعه‌ها:","hint");
   (v.events||[]).forEach(e=>{
    const label=e.event_type==="watch_started"?"شروع تماشا":"بازکردن لینک";
@@ -136,7 +179,7 @@ $("#statsBtn").addEventListener("click",async()=>{
   if(!statsVideos.length){select.disabled=true;select.add(new Option("هنوز ویدئویی ثبت نشده است.",""));out.textContent="هنوز ویدئویی ثبت نشده است.";return;}
   select.disabled=false;
   select.add(new Option("همه ویدئوها",""));
-  statsVideos.forEach(v=>select.add(new Option((v.video_title||v.file_name||"ویدئو")+(v.publish_source_url?" — "+v.publish_source_url:" — لینک خصوصی")+" — "+new Date(v.created_at).toLocaleDateString("fa-IR"),v.id)));
+  statsVideos.forEach(v=>select.add(new Option((v.video_title||v.file_name||"ویدئو")+(v.publish_source_url?" — "+v.publish_source_url:" — لینک خصوصی")+" — "+({active:"فعال",paused:"متوقف",revoked:"لغوشده"}[v.link_status]||"نامشخص")+" — "+new Date(v.created_at).toLocaleDateString("fa-IR"),v.id)));
   select.value="";
   renderSelectedStats();
  }catch(e){out.textContent="خطا: "+e.message;}
