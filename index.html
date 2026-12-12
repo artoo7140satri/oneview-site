@@ -19,11 +19,13 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 <body><main>
 <h1>OneView</h1><p>ویدئوی خود را خصوصی ارسال کنید و یک لینک مشترک برای گیرندگان بسازید. هر مرورگر فقط یک بار می‌تواند تماشا را شروع کند.</p>
 <label for="pw">رمز مدیریت</label><input id="pw" type="password" autocomplete="current-password" placeholder="رمز مدیریت">
+<label for="mode">نوع انتشار</label>
+<select id="mode"><option value="private" selected>ارسال خصوصی — فقط اولین مرورگر یک بار</option><option value="public">انتشار عمومی — فقط Chrome، هر مرورگر یک بار</option></select>
 <label for="file">انتخاب ویدئو (حداکثر ۵۰ مگابایت)</label>
 <input id="file" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/3gpp">
 <label for="expiry">مدت اعتبار لینک</label>
-<select id="expiry"><option value="1">۱ روز</option><option value="3">۳ روز</option><option value="7" selected>۷ روز</option><option value="14">۱۴ روز</option><option value="30">۳۰ روز</option><option value="custom">تاریخ دلخواه</option></select>
-<div id="customBox" hidden><label for="customDate">تاریخ پایان اعتبار</label><input id="customDate" type="date"></div>
+<select id="expiry"><option value="d:1">۱ روز</option><option value="d:3">۳ روز</option><option value="d:7" selected>۷ روز</option><option value="d:14">۱۴ روز</option><option value="d:30">۳۰ روز</option><option value="h:1">۱ ساعت</option><option value="h:3">۳ ساعت</option><option value="h:6">۶ ساعت</option><option value="m:5">۵ دقیقه</option><option value="m:15">۱۵ دقیقه</option><option value="m:30">۳۰ دقیقه</option><option value="m:60">۶۰ دقیقه</option><option value="custom">تاریخ و ساعت دلخواه</option></select>
+<div id="customBox" hidden><label for="customDate">تاریخ و ساعت پایان اعتبار</label><input id="customDate" type="datetime-local"></div>
 <button id="go" type="button">بارگذاری و ساخت لینک</button>
 <div id="msg" role="status" aria-live="polite">ابتدا رمز مدیریت و ویدئو را انتخاب کنید.</div>
 <p class="hint">یک لینک را می‌توان برای چند نفر فرستاد. بازدید هر مرورگر جداگانه ثبت می‌شود. انقضا از زمان ساخت لینک محاسبه می‌شود.</p>
@@ -46,13 +48,14 @@ expiry.addEventListener("change",()=>{customBox.hidden=expiry.value!=="custom";}
 function expiryDate(){
  if(expiry.value==="custom"){
   const d=$("#customDate").value;
-  if(!d) throw Error("لطفاً تاریخ انقضا را انتخاب کنید.");
-  const dt=new Date(d+"T23:59:59");
-  if(!Number.isFinite(dt.getTime())||dt.getTime()<=Date.now()) throw Error("تاریخ انقضا باید در آینده باشد.");
+  if(!d) throw Error("لطفاً تاریخ و ساعت انقضا را انتخاب کنید.");
+  const dt=new Date(d);
+  if(!Number.isFinite(dt.getTime())||dt.getTime()<=Date.now()) throw Error("تاریخ و ساعت انقضا باید در آینده باشد.");
   return dt.toISOString();
  }
- const dt=new Date(Date.now()+Number(expiry.value)*86400000);
- return dt.toISOString();
+ const [unit,raw]=expiry.value.split(":");
+ const amount=Number(raw),factor=unit==="d"?86400000:unit==="h"?3600000:60000;
+ return new Date(Date.now()+amount*factor).toISOString();
 }
 button.addEventListener("click",async function(){
  const f=$("#file").files[0],p=$("#pw").value.trim();
@@ -72,11 +75,11 @@ button.addEventListener("click",async function(){
   const {error:uploadError}=await storageClient.storage.from("oneview").uploadToSignedUrl(j.path,j.token,f,{contentType:f.type,upsert:false});
   if(uploadError)throw Error("بارگذاری ناموفق بود: "+uploadError.message);
   msg.textContent="بارگذاری انجام شد؛ در حال ساخت لینک...";
-  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,file_size:f.size,expires_at:expiresAt})});
+  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,file_size:f.size,expires_at:expiresAt,access_mode:$("#mode").value})});
   j=await r.json();if(!r.ok)throw Error(j.error||"ساخت لینک ناموفق بود.");
   const a=document.createElement("a");a.href=j.url;a.textContent=j.url;a.target="_blank";a.rel="noopener";a.className="link";
   const date=new Date(j.expires_at).toLocaleString("fa-IR");
-  msg.replaceChildren(document.createTextNode("لینک آماده است؛ آن را برای همه گیرندگان بفرستید. تاریخ انقضا: "+date),a);
+  msg.replaceChildren(document.createTextNode(($("#mode").value==="private"?"لینک خصوصی آماده است. اولین مرورگر که تماشا را شروع کند، لینک را مصرف می‌کند. ":"لینک عمومی آماده است؛ فقط Chrome مجاز به تماشاست و هر مرورگر فقط یک بار. ")+"تاریخ انقضا: "+date),a);
   const c=document.createElement("button");c.type="button";c.className="secondary";c.textContent="کپی لینک";c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(j.url);c.textContent="کپی شد";}catch(e){c.textContent="لطفاً لینک را لمس و کپی کنید";}});msg.append(c);
  }catch(e){msg.textContent="خطا: "+(e.message||"مشکلی رخ داد. اگر اتصال اینترنت ناپایدار است دوباره تلاش کنید.");}
  finally{button.disabled=false;}
