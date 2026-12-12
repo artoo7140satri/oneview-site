@@ -5,22 +5,33 @@
 <meta name="theme-color" content="#101827"><title>OneView | ارسال ویدئوی خصوصی</title>
 <style>
 :root{color-scheme:light}*{box-sizing:border-box}body{margin:0;padding:24px 16px;background:#f2f4f7;color:#182230;font-family:Tahoma,Arial,sans-serif}
-main{max-width:520px;margin:6vh auto;background:#fff;border:1px solid #e5e9ef;border-radius:18px;padding:26px;box-shadow:0 12px 36px #17203312}
-h1{font-size:25px;margin:0 0 8px}p{line-height:1.9;color:#566273}.hint{font-size:13px;color:#6b7280}
-label{display:block;margin-top:17px;font-weight:700;font-size:14px}input,button{width:100%;font:inherit;border-radius:10px;padding:13px;margin-top:8px}
-input{border:1px solid #ccd3dd;background:#fff}input[type=file]{font-size:13px}
+main{max-width:620px;margin:5vh auto;background:#fff;border:1px solid #e5e9ef;border-radius:18px;padding:24px;box-shadow:0 12px 36px #17203312}
+h1{font-size:25px;margin:0 0 8px}h2{font-size:19px;margin-top:24px}p{line-height:1.9;color:#566273}.hint{font-size:13px;color:#6b7280}
+label{display:block;margin-top:16px;font-weight:700;font-size:14px}input,select,button{width:100%;font:inherit;border-radius:10px;padding:13px;margin-top:8px}
+input,select{border:1px solid #ccd3dd;background:#fff}input[type=file]{font-size:13px}
 button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}button:disabled{opacity:.55;cursor:wait}
-#msg{overflow-wrap:anywhere;margin-top:16px;min-height:24px}.link{direction:ltr;text-align:left;display:block;overflow-wrap:anywhere;background:#f4f6f9;padding:10px;border-radius:8px}
-.copy{background:#e8edf4;color:#172033;margin-top:8px}
+.secondary{background:#e8edf4;color:#172033}#msg,#stats{overflow-wrap:anywhere;margin-top:14px;line-height:1.9}
+.link{direction:ltr;text-align:left;display:block;overflow-wrap:anywhere;background:#f4f6f9;padding:10px;border-radius:8px}
+.video-stat{border:1px solid #e3e8ef;border-radius:12px;padding:14px;margin:12px 0;background:#fbfcfd}
+.event{font-size:12px;color:#586273;border-top:1px solid #e7ebf0;padding:8px 0;line-height:1.8}
+.pill{display:inline-block;background:#edf1f5;border-radius:20px;padding:3px 8px;margin:3px;font-size:12px}
 </style></head>
 <body><main>
-<h1>OneView</h1><p>ویدئوی خود را خصوصی ارسال کنید و یک لینک یک‌بارمصرف بسازید.</p>
+<h1>OneView</h1><p>ویدئوی خود را خصوصی ارسال کنید و یک لینک مشترک برای گیرندگان بسازید. هر مرورگر فقط یک بار می‌تواند تماشا را شروع کند.</p>
 <label for="pw">رمز مدیریت</label><input id="pw" type="password" autocomplete="current-password" placeholder="رمز مدیریت">
 <label for="file">انتخاب ویدئو (حداکثر ۵۰ مگابایت)</label>
 <input id="file" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/3gpp">
+<label for="expiry">مدت اعتبار لینک</label>
+<select id="expiry"><option value="1">۱ روز</option><option value="3">۳ روز</option><option value="7" selected>۷ روز</option><option value="14">۱۴ روز</option><option value="30">۳۰ روز</option><option value="custom">تاریخ دلخواه</option></select>
+<div id="customBox" hidden><label for="customDate">تاریخ پایان اعتبار</label><input id="customDate" type="date"></div>
 <button id="go" type="button">بارگذاری و ساخت لینک</button>
-<div id="msg" role="status" aria-live="polite">صفحه آماده است. ابتدا رمز و سپس ویدئو را انتخاب کنید.</div>
-<p class="hint">لینک پس از ۷ روز منقضی می‌شود. با اولین شروع تماشا قفل خواهد شد.</p>
+<div id="msg" role="status" aria-live="polite">ابتدا رمز مدیریت و ویدئو را انتخاب کنید.</div>
+<p class="hint">یک لینک را می‌توان برای چند نفر فرستاد. بازدید هر مرورگر جداگانه ثبت می‌شود. انقضا از زمان ساخت لینک محاسبه می‌شود.</p>
+<hr style="border:0;border-top:1px solid #e7ebf0;margin:26px 0">
+<h2>آمار بازدیدها</h2>
+<p class="hint">برای دیدن آمار، رمز مدیریت را وارد کنید و دکمه زیر را بزنید. IP افراد ذخیره نمی‌شود؛ اطلاعات مرورگر، سیستم‌عامل و پلتفرم نمایش داده می‌شود.</p>
+<button id="statsBtn" class="secondary" type="button">نمایش آمار</button>
+<div id="stats" aria-live="polite"></div>
 </main>
 <script type="module">
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.89.0";
@@ -30,31 +41,70 @@ const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview";
 const SUPABASE="https://orcchckmudqdkfnqbgyx.supabase.co";
 const PUBLIC_KEY="sb_publishable_ALhQSrofmdYd6cxKuH4zVA_UYsGvb_u";
 const $=s=>document.querySelector(s);
-const button=$("#go"), msg=$("#msg");
-button.addEventListener("click", async function(){
- const f=$("#file").files[0], p=$("#pw").value.trim();
+const button=$("#go"),msg=$("#msg"),expiry=$("#expiry"),customBox=$("#customBox");
+expiry.addEventListener("change",()=>{customBox.hidden=expiry.value!=="custom";});
+function expiryDate(){
+ if(expiry.value==="custom"){
+  const d=$("#customDate").value;
+  if(!d) throw Error("لطفاً تاریخ انقضا را انتخاب کنید.");
+  const dt=new Date(d+"T23:59:59");
+  if(!Number.isFinite(dt.getTime())||dt.getTime()<=Date.now()) throw Error("تاریخ انقضا باید در آینده باشد.");
+  return dt.toISOString();
+ }
+ const dt=new Date(Date.now()+Number(expiry.value)*86400000);
+ return dt.toISOString();
+}
+button.addEventListener("click",async function(){
+ const f=$("#file").files[0],p=$("#pw").value.trim();
  if(!p){msg.textContent="لطفاً رمز مدیریت را وارد کنید.";return;}
- if(!f){msg.textContent="رمز وارد شد. حالا لطفاً یک ویدئو انتخاب کنید.";return;}
+ if(!f){msg.textContent="لطفاً یک ویدئو انتخاب کنید.";return;}
  if(f.size<1||f.size>52428800){msg.textContent="حجم فایل باید بیشتر از صفر و حداکثر ۵۰ مگابایت باشد.";return;}
  const allowed=["video/mp4","video/webm","video/quicktime","video/x-m4v","video/3gpp"];
  if(!allowed.includes(f.type)){msg.textContent="این فرمت پشتیبانی نمی‌شود. لطفاً MP4 یا WebM انتخاب کنید.";return;}
+ let expiresAt;try{expiresAt=expiryDate();}catch(e){msg.textContent=e.message;return;}
  button.disabled=true;
  try{
   msg.textContent="در حال بررسی رمز و آماده‌سازی بارگذاری...";
   let r=await fetch(API+"?action=upload-init",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({file_name:f.name,file_size:f.size,mime:f.type})});
-  let j=await r.json(); if(!r.ok) throw Error(j.error||"آماده‌سازی بارگذاری ناموفق بود.");
+  let j=await r.json();if(!r.ok)throw Error(j.error||"آماده‌سازی بارگذاری ناموفق بود.");
   msg.textContent="رمز تأیید شد؛ در حال بارگذاری ویدئو...";
   const storageClient=createClient(SUPABASE,PUBLIC_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
   const {error:uploadError}=await storageClient.storage.from("oneview").uploadToSignedUrl(j.path,j.token,f,{contentType:f.type,upsert:false});
-  if(uploadError) throw Error("بارگذاری ناموفق بود: "+uploadError.message);
-  msg.textContent="بارگذاری انجام شد؛ در حال ساخت لینک یک‌بارمصرف...";
-  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,file_size:f.size})});
-  j=await r.json(); if(!r.ok) throw Error(j.error||"ساخت لینک ناموفق بود.");
+  if(uploadError)throw Error("بارگذاری ناموفق بود: "+uploadError.message);
+  msg.textContent="بارگذاری انجام شد؛ در حال ساخت لینک...";
+  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,file_size:f.size,expires_at:expiresAt})});
+  j=await r.json();if(!r.ok)throw Error(j.error||"ساخت لینک ناموفق بود.");
   const a=document.createElement("a");a.href=j.url;a.textContent=j.url;a.target="_blank";a.rel="noopener";a.className="link";
-  msg.replaceChildren(document.createTextNode("لینک آماده است؛ آن را فقط برای گیرنده بفرستید:"),a);
-  const c=document.createElement("button");c.type="button";c.className="copy";c.textContent="کپی لینک";c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(j.url);c.textContent="کپی شد";}catch(e){c.textContent="لطفاً لینک را لمس و کپی کنید";}});msg.append(c);
+  const date=new Date(j.expires_at).toLocaleString("fa-IR");
+  msg.replaceChildren(document.createTextNode("لینک آماده است؛ آن را برای همه گیرندگان بفرستید. تاریخ انقضا: "+date),a);
+  const c=document.createElement("button");c.type="button";c.className="secondary";c.textContent="کپی لینک";c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(j.url);c.textContent="کپی شد";}catch(e){c.textContent="لطفاً لینک را لمس و کپی کنید";}});msg.append(c);
  }catch(e){msg.textContent="خطا: "+(e.message||"مشکلی رخ داد. اگر اتصال اینترنت ناپایدار است دوباره تلاش کنید.");}
  finally{button.disabled=false;}
+});
+function add(parent,tag,txt,cls){const el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;if(cls)el.className=cls;parent.append(el);return el;}
+$("#statsBtn").addEventListener("click",async()=>{
+ const p=$("#pw").value.trim(),out=$("#stats"),b=$("#statsBtn");
+ if(!p){out.textContent="ابتدا رمز مدیریت را وارد کنید.";return;}
+ b.disabled=true;out.textContent="در حال دریافت آمار...";
+ try{
+  const r=await fetch(API+"?action=stats",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:"{}"});
+  const j=await r.json();if(!r.ok)throw Error(j.error||"دریافت آمار ناموفق بود.");
+  out.replaceChildren();
+  if(!j.videos.length){out.textContent="هنوز ویدئویی ثبت نشده است.";return;}
+  j.videos.forEach(v=>{
+   const card=add(out,"section",undefined,"video-stat");
+   add(card,"strong",v.file_name||"ویدئو");
+   add(card,"div","بازدید صفحه: "+v.page_views+" | شروع تماشا: "+v.watch_starts);
+   add(card,"div","انقضا: "+new Date(v.expires_at).toLocaleString("fa-IR"),"hint");
+   add(card,"div","تاریخ ساخت: "+new Date(v.created_at).toLocaleString("fa-IR"),"hint");
+   add(card,"div","جزئیات مراجعه‌ها:","hint");
+   (v.events||[]).forEach(e=>{
+    const label=e.event_type==="watch_started"?"شروع تماشا":"بازکردن لینک";
+    add(card,"div",label+" — "+(e.browser||"نامشخص")+" / "+(e.operating_system||"نامشخص")+" / "+(e.platform||"نامشخص")+" — "+new Date(e.created_at).toLocaleString("fa-IR"),"event");
+   });
+  });
+ }catch(e){out.textContent="خطا: "+e.message;}
+ finally{b.disabled=false;}
 });
 })();
 </script></body></html>
