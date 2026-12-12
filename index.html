@@ -21,6 +21,8 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 <label for="pw">رمز مدیریت</label><input id="pw" type="password" autocomplete="current-password" placeholder="رمز مدیریت">
 <label for="mode">نوع انتشار</label>
 <select id="mode"><option value="private" selected>ارسال خصوصی — فقط اولین مرورگر یک بار</option><option value="public">انتشار عمومی — فقط Chrome، هر مرورگر یک بار</option></select>
+<label for="videoTitle">نام ویدئو برای آمار و مدیریت</label>
+<input id="videoTitle" type="text" maxlength="100" placeholder="مثلاً: معرفی محصول - قسمت اول" autocomplete="off">
 <label for="file">انتخاب ویدئو (حداکثر ۵۰ مگابایت)</label>
 <input id="file" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/3gpp">
 <label for="expiry">مدت اعتبار لینک</label>
@@ -33,7 +35,9 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 <hr style="border:0;border-top:1px solid #e7ebf0;margin:26px 0">
 <h2>آمار بازدیدها</h2>
 <p class="hint">برای دیدن آمار، رمز مدیریت را وارد کنید و دکمه زیر را بزنید. IP افراد ذخیره نمی‌شود؛ اطلاعات مرورگر، سیستم‌عامل و پلتفرم نمایش داده می‌شود.</p>
-<button id="statsBtn" class="secondary" type="button">نمایش آمار</button>
+<button id="statsBtn" class="secondary" type="button">بارگذاری فهرست آمار</button>
+<label for="statsVideo">انتخاب ویدئو برای مشاهده آمار</label>
+<select id="statsVideo" disabled><option value="">ابتدا فهرست آمار را بارگذاری کنید</option></select>
 <div id="stats" aria-live="polite"></div>
 </main>
 <script type="module">
@@ -65,8 +69,9 @@ function expiryDate(){
  return new Date(Date.now()+amount*factor).toISOString();
 }
 button.addEventListener("click",async function(){
- const f=$("#file").files[0],p=$("#pw").value.trim();
+ const f=$("#file").files[0],p=$("#pw").value.trim(),videoTitle=$("#videoTitle").value.trim();
  if(!p){msg.textContent="لطفاً رمز مدیریت را وارد کنید.";return;}
+ if(!videoTitle){msg.textContent="لطفاً برای ویدئو یک نام وارد کنید.";return;}
  if(!f){msg.textContent="لطفاً یک ویدئو انتخاب کنید.";return;}
  if(f.size<1||f.size>52428800){msg.textContent="حجم فایل باید بیشتر از صفر و حداکثر ۵۰ مگابایت باشد.";return;}
  const allowed=["video/mp4","video/webm","video/quicktime","video/x-m4v","video/3gpp"];
@@ -82,7 +87,7 @@ button.addEventListener("click",async function(){
   const {error:uploadError}=await storageClient.storage.from("oneview").uploadToSignedUrl(j.path,j.token,f,{contentType:f.type,upsert:false});
   if(uploadError)throw Error("بارگذاری ناموفق بود: "+uploadError.message);
   msg.textContent="بارگذاری انجام شد؛ در حال ساخت لینک...";
-  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,file_size:f.size,expires_at:expiresAt,access_mode:$("#mode").value})});
+  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,video_title:videoTitle,file_size:f.size,expires_at:expiresAt,access_mode:$("#mode").value})});
   j=await r.json();if(!r.ok)throw Error(j.error||"ساخت لینک ناموفق بود.");
   const a=document.createElement("a");a.href=j.url;a.textContent=j.url;a.target="_blank";a.rel="noopener";a.className="link";
   const date=new Date(j.expires_at).toLocaleString("fa-IR");
@@ -92,27 +97,42 @@ button.addEventListener("click",async function(){
  finally{button.disabled=false;}
 });
 function add(parent,tag,txt,cls){const el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;if(cls)el.className=cls;parent.append(el);return el;}
+let statsVideos=[];
+function renderSelectedStats(){
+ const out=$("#stats"),chosen=$("#statsVideo").value;
+ out.replaceChildren();
+ const list=chosen?statsVideos.filter(v=>v.id===chosen):statsVideos;
+ if(!list.length){out.textContent="برای این انتخاب آماری ثبت نشده است.";return;}
+ list.forEach(v=>{
+  const card=add(out,"section",undefined,"video-stat");
+  add(card,"strong",v.video_title||v.file_name||"ویدئو");
+  add(card,"div","نام فایل: "+(v.file_name||"نامشخص"),"hint");
+  add(card,"div","بازدید صفحه: "+v.page_views+" | شروع تماشا: "+v.watch_starts);
+  add(card,"div","انقضا: "+new Date(v.expires_at).toLocaleString("fa-IR"),"hint");
+  add(card,"div","تاریخ ساخت: "+new Date(v.created_at).toLocaleString("fa-IR"),"hint");
+  add(card,"div","جزئیات مراجعه‌ها:","hint");
+  (v.events||[]).forEach(e=>{
+   const label=e.event_type==="watch_started"?"شروع تماشا":"بازکردن لینک";
+   add(card,"div",label+" — "+(e.browser||"نامشخص")+" / "+(e.operating_system||"نامشخص")+" / "+(e.platform||"نامشخص")+" | منبع: "+(e.source_app||"نامشخص")+(e.referrer_host?" ("+e.referrer_host+")":"")+" — "+new Date(e.created_at).toLocaleString("fa-IR"),"event");
+  });
+ });
+}
+$("#statsVideo").addEventListener("change",renderSelectedStats);
 $("#statsBtn").addEventListener("click",async()=>{
- const p=$("#pw").value.trim(),out=$("#stats"),b=$("#statsBtn");
+ const p=$("#pw").value.trim(),out=$("#stats"),b=$("#statsBtn"),select=$("#statsVideo");
  if(!p){out.textContent="ابتدا رمز مدیریت را وارد کنید.";return;}
  b.disabled=true;out.textContent="در حال دریافت آمار...";
  try{
   const r=await fetch(API+"?action=stats",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:"{}"});
   const j=await r.json();if(!r.ok)throw Error(j.error||"دریافت آمار ناموفق بود.");
-  out.replaceChildren();
-  if(!j.videos.length){out.textContent="هنوز ویدئویی ثبت نشده است.";return;}
-  j.videos.forEach(v=>{
-   const card=add(out,"section",undefined,"video-stat");
-   add(card,"strong",v.file_name||"ویدئو");
-   add(card,"div","بازدید صفحه: "+v.page_views+" | شروع تماشا: "+v.watch_starts);
-   add(card,"div","انقضا: "+new Date(v.expires_at).toLocaleString("fa-IR"),"hint");
-   add(card,"div","تاریخ ساخت: "+new Date(v.created_at).toLocaleString("fa-IR"),"hint");
-   add(card,"div","جزئیات مراجعه‌ها:","hint");
-   (v.events||[]).forEach(e=>{
-    const label=e.event_type==="watch_started"?"شروع تماشا":"بازکردن لینک";
-    add(card,"div",label+" — "+(e.browser||"نامشخص")+" / "+(e.operating_system||"نامشخص")+" / "+(e.platform||"نامشخص")+" | منبع: "+(e.source_app||"نامشخص")+(e.referrer_host?" ("+e.referrer_host+")":"")+" — "+new Date(e.created_at).toLocaleString("fa-IR"),"event");
-   });
-  });
+  statsVideos=j.videos||[];
+  select.replaceChildren();
+  if(!statsVideos.length){select.disabled=true;select.add(new Option("هنوز ویدئویی ثبت نشده است.",""));out.textContent="هنوز ویدئویی ثبت نشده است.";return;}
+  select.disabled=false;
+  select.add(new Option("همه ویدئوها",""));
+  statsVideos.forEach(v=>select.add(new Option((v.video_title||v.file_name||"ویدئو")+" — "+new Date(v.created_at).toLocaleDateString("fa-IR"),v.id)));
+  select.value="";
+  renderSelectedStats();
  }catch(e){out.textContent="خطا: "+e.message;}
  finally{b.disabled=false;}
 });
