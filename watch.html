@@ -12,6 +12,7 @@ video{display:none;width:100%;margin-top:18px;background:#111;border-radius:12px
 </main><script>
 const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview";
 const token=new URLSearchParams(location.search).get("t")||"";
+function isChromeUA(ua){return (ua.includes("Chrome/")||ua.includes("CriOS/"))&&!["Edg/","OPR/","SamsungBrowser/","Instagram","FBAN","FBAV","; wv)"].some(x=>ua.includes(x));}
 const b=document.querySelector("#start"),m=document.querySelector("#msg"),v=document.querySelector("#v");
 let visitorId="", furthestTime=0, playbackEnded=false;
 function getVisitorId(){
@@ -81,9 +82,11 @@ async function initialize(){
  if(!/^[a-f0-9]{64}$/.test(token)){m.textContent="لینک معتبر نیست.";return;}
  visitorId=getVisitorId();
  try{
-  const r=await fetch(API+"?action=visit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId,...deviceInfo()})});
+  const info=deviceInfo();
+  const r=await fetch(API+"?action=visit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId,...info})});
   const j=await r.json();if(!r.ok)throw Error(j.error||"این لینک معتبر نیست یا منقضی شده است.");
-  if(j.already_viewed){m.textContent="این مرورگر قبلاً تماشای این ویدئو را شروع کرده است؛ امکان تماشای دوباره وجود ندارد.";return;}
+  if(j.access_mode==="public"&&!isChromeUA(navigator.userAgent||"")){m.textContent="این لینک عمومی فقط در مرورگر Chrome قابل تماشا است. لینک را در Chrome باز کنید.";return;}
+  if(j.already_viewed){m.textContent=j.access_mode==="private"?"این لینک قبلاً در یک مرورگر مصرف شده است و دیگر قابل تماشا نیست.":"این مرورگر قبلاً تماشای این ویدئو را شروع کرده است؛ امکان تماشای دوباره وجود ندارد.";return;}
   m.textContent="لینک معتبر است. برای شروع تماشا دکمه زیر را بزنید.";
   b.disabled=false;
  }catch(e){m.textContent=e.message||"بررسی لینک ناموفق بود.";}
