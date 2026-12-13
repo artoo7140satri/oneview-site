@@ -14,7 +14,7 @@ const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview";
 const token=new URLSearchParams(location.search).get("t")||"";
 function isChromeUA(ua){return (ua.includes("Chrome/")||ua.includes("CriOS/"))&&!["Edg/","OPR/","SamsungBrowser/","Instagram","FBAN","FBAV","; wv)"].some(x=>ua.includes(x));}
 const b=document.querySelector("#start"),m=document.querySelector("#msg"),v=document.querySelector("#v"),wrap=document.querySelector("#playerWrap"),wm=document.querySelector("#watermark");
-let visitorId="", furthestTime=0, playbackEnded=false, playbackClaimed=false;
+let visitorId="", furthestTime=0, playbackEnded=false, playbackClaimed=false, sessionInfo=null;
 let entryInterrupted=false, accessMode="", accessTerminated=false;
 function interruptBeforePlay(){
  if(playbackClaimed||entryInterrupted)return;
@@ -129,8 +129,8 @@ async function initialize(){
  visitorId=getVisitorId();
  try{
   if(localStorage.getItem("oneview-entry-interrupted-"+token)==="1")throw Error("این صفحه پیش از شروع تماشا به پس‌زمینه رفته یا ترک شده است؛ لینک دیگر قابل استفاده نیست.");
-  const info=deviceInfo();
-  const r=await fetch(API+"?action=visit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId,...info})});
+  sessionInfo=deviceInfo();
+  const r=await fetch(API+"?action=visit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId,...sessionInfo})});
   const j=await r.json();if(!r.ok)throw Error(j.error||"این لینک معتبر نیست یا منقضی شده است.");
   accessMode=j.access_mode||"";
   if(j.already_viewed){m.textContent=j.access_mode==="private"?"این لینک قبلاً در یک مرورگر مصرف شده است و دیگر قابل تماشا نیست.":"این مرورگر قبلاً تماشای این ویدئو را شروع کرده است؛ امکان تماشای دوباره وجود ندارد.";return;}
@@ -143,7 +143,7 @@ b.onclick=async()=>{
  try{if(localStorage.getItem("oneview-entry-interrupted-"+token)==="1"){terminatePlaybackAccess();return;}}catch(e){}
  b.disabled=true;m.textContent="";
  try{
-  const r=await fetch(API+"?action=claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId})});
+  const r=await fetch(API+"?action=claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId,...(sessionInfo||deviceInfo())})});
   const j=await r.json();if(!r.ok)throw Error(j.error||"این مرورگر قبلاً ویدئو را تماشا کرده یا لینک منقضی شده است.");
   playbackClaimed=true;
   wm.textContent="کد بیننده: "+visitorId.slice(-6).toUpperCase();
