@@ -1,20 +1,60 @@
 # OneView
 
-A small private, one-time video sharing page.
+سامانه وب برای بارگذاری ویدئو و اشتراک‌گذاری آن با لینک‌های کنترل‌شده.
 
-- Static frontend hosted on GitHub Pages.
-- Video objects stay in a private Supabase Storage bucket.
-- Maximum upload size: 50 MB (checked in the browser and verified against stored object metadata on the server).
-- Watch links expire after 7 days.
-- The first successful claim locks the link; playback receives a short-lived signed URL.
-- No video files, admin passwords, service-role keys, or secret keys belong in this repository.
+## قابلیت‌ها
 
-## Publish with GitHub Pages
+### بارگذاری ویدئو
+- پشتیبانی از MP4، WebM، MOV، M4V و 3GP
+- حداکثر حجم فایل: ۵۰ مگابایت
+- فضای ذخیره‌سازی خصوصی در Supabase Storage
+- تعیین عنوان و مدت اعتبار لینک؛ مدت اعتبار از تکمیل موفق ساخت لینک محاسبه می‌شود.
 
-In repository Settings → Pages, choose **Deploy from a branch**, branch **main**, folder **/(root)**, then Save.
+### لینک اختصاصی یک‌بارمصرف
+- یک لینک برای یک ویدئو؛ اولین شروع موفق پخش، لینک را مصرف می‌کند.
+- بازکردن صفحه به‌تنهایی لینک را مصرف نمی‌کند.
+- مهلت شروع تماشا از لحظه ثبت موفق لینک در سرور آغاز می‌شود.
+- گزینه‌های مهلت: ۱۰، ۱۵، ۲۰، ۲۵ و ۳۰ ثانیه؛ پیش‌فرض ۲۰ ثانیه.
+- مجموع زمان سپری‌شده تا بازکردن لینک و فشردن دکمه شروع باید در مهلت تعیین‌شده باشد.
 
-After Pages finishes deploying:
-- Admin page: https://artoo7140satri.github.io/oneview-site/
-- Watch page: generated automatically for each upload.
+### لینک عمومی
+- ساخت لینک مستقل برای هر آدرس صفحه اینستاگرام یا فیسبوک؛ حداکثر ۲۰ آدرس.
+- تعیین سقف بیننده برای هر لینک: ۵، ۱۰، ۲۰، ۵۰، ۱۰۰، مقدار دلخواه تا ۱۰٬۰۰۰ یا نامحدود.
+- مهلت شروع پخش پس از اولین بازشدن صفحه در Chrome: ۵، ۱۰ یا ۱۵ ثانیه؛ پیش‌فرض ۵ ثانیه.
+- ظرفیت هر لینک مستقل است و با شروع پخش مصرف می‌شود.
+- لینک عمومی برای تماشا، Chrome را بررسی می‌کند.
 
-The Supabase Edge Function must allow this exact Pages origin for CORS.
+### صفحه تماشا و بازدارنده‌های ضبط
+- درخواست ورود به حالت تمام‌صفحه.
+- توقف پخش هنگام رفتن صفحه به پس‌زمینه یا خروج از صفحه، در صورت دریافت رویداد مرورگر.
+- تلاش برای مسدودکردن برخی عملیات ساده کپی، انتخاب متن و کشیدن محتوا.
+- واترمارک متحرک با شناسه اختصاصی بیننده.
+
+### گزارش‌ها و مدیریت
+- ثبت بازدید صفحه و شروع پخش.
+- ثبت زمان اولین بازدید و اطلاعات فنی مرورگر/سیستم‌عامل، در صورت دسترس بودن.
+- نمایش آمار بازدید، شروع تماشا و ظرفیت بینندگان.
+- توقف موقت، فعال‌سازی مجدد، لغو و تمدید لینک.
+
+## محدودیت‌های مهم
+
+- یک وب‌سایت نمی‌تواند گوشی یا مرورگر را کاملاً قفل کند.
+- جلوگیری قطعی از ضبط صفحه یا تشخیص ضبطی که از قبل فعال شده ممکن نیست.
+- ضبط با دستگاه دوم قابل جلوگیری نیست.
+- شناسه بیننده به مرورگر/فضای ذخیره‌سازی آن وابسته است و با پاک‌کردن داده‌ها یا استفاده از دستگاه دیگر ممکن است تغییر کند.
+- رویداد خروج از صفحه ممکن است در برخی شرایط به‌دلیل محدودیت مرورگر یا سیستم‌عامل به سرور نرسد.
+- پخش خودکار همراه صدا ممکن است توسط Chrome مسدود شود.
+- مهلت‌های بسیار کوتاه ممکن است تحت تأثیر تأخیر شبکه و پیام‌رسان قرار بگیرند.
+
+## نشانی‌ها
+
+- مدیریت: https://artoo7140satri.github.io/oneview-site/
+- تماشا: https://artoo7140satri.github.io/oneview-site/watch.html
+
+## زیرساخت
+
+- Frontend: HTML, CSS, JavaScript و GitHub Pages
+- Backend و پایگاه داده: Supabase Edge Functions و PostgreSQL
+- فایل‌ها: Supabase Private Storage
+
+کلیدهای محرمانه، رمز مدیریت و Service Role Key نباید در مخزن عمومی GitHub یا کد سمت مرورگر قرار بگیرند.
