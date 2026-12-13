@@ -131,6 +131,7 @@ button.addEventListener("click",async function(){
  const allowed=["video/mp4","video/webm","video/quicktime","video/x-m4v","video/3gpp"];
  if(!allowed.includes(f.type)){msg.textContent="این فرمت پشتیبانی نمی‌شود. لطفاً MP4 یا WebM انتخاب کنید.";return;}
  const entryWindowSeconds=accessMode==="private"?Number($("#entryWindow").value):null;
+ try{expiryDate();}catch(e){msg.textContent=e.message;return;}
  button.disabled=true;
  try{
   msg.textContent="در حال بررسی رمز و آماده‌سازی بارگذاری...";
@@ -178,6 +179,7 @@ function renderSelectedStats(){
   add(card,"div","انقضا: "+new Date(v.expires_at).toLocaleString("fa-IR"),"hint");
   add(card,"div","تاریخ ساخت: "+new Date(v.created_at).toLocaleString("fa-IR"),"hint");
   if(v.access_mode==="private"&&v.entry_window_seconds)add(card,"div","مهلت شروع تماشا: "+v.entry_window_seconds+" ثانیه | پایان مهلت: "+(v.entry_deadline_at?new Date(v.entry_deadline_at).toLocaleTimeString("fa-IR"):"نامشخص"),"hint");
+  if(v.entry_interrupted_at)add(card,"div","مخاطب پیش از شروع پخش از صفحه خارج شده یا آن را به پس‌زمینه فرستاده است.","event");
   const management=add(card,"div",undefined,"management");
   add(management,"strong","مدیریت این لینک");
   const toggle=add(management,"button",v.link_status==="paused"?"فعال‌سازی دوباره":"توقف موقت","secondary");
