@@ -19,6 +19,7 @@ let entryInterrupted=false;
 function interruptBeforePlay(){
  if(playbackClaimed||entryInterrupted)return;
  entryInterrupted=true;
+ try{localStorage.setItem("oneview-entry-interrupted-"+token,"1");}catch(e){}
  b.disabled=true;
  m.textContent="صفحه تماشا ترک یا به پس‌زمینه فرستاده شد؛ برای جلوگیری از آماده‌سازی ضبط صفحه، این لینک دیگر قابل استفاده نیست.";
  const payload=JSON.stringify({token,visitor_id:visitorId||getVisitorId()});
@@ -105,6 +106,7 @@ async function initialize(){
  if(!/^[a-f0-9]{64}$/.test(token)){m.textContent="لینک معتبر نیست.";return;}
  visitorId=getVisitorId();
  try{
+  if(localStorage.getItem("oneview-entry-interrupted-"+token)==="1")throw Error("این صفحه پیش از شروع تماشا به پس‌زمینه رفته یا ترک شده است؛ لینک دیگر قابل استفاده نیست.");
   const info=deviceInfo();
   const r=await fetch(API+"?action=visit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId,...info})});
   const j=await r.json();if(!r.ok)throw Error(j.error||"این لینک معتبر نیست یا منقضی شده است.");
