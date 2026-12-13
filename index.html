@@ -62,7 +62,7 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 <p class="hint">برای دیدن آمار، رمز مدیریت را وارد کنید و دکمه زیر را بزنید. IP افراد ذخیره نمی‌شود؛ اطلاعات مرورگر، سیستم‌عامل و پلتفرم نمایش داده می‌شود.</p>
 <button id="statsBtn" class="secondary" type="button">بارگذاری فهرست آمار</button>
 <label for="statsVideo">انتخاب ویدئو برای مشاهده آمار</label>
-<select id="statsVideo" disabled><option value="">ابتدا فهرست آمار را بارگذاری کنید</option></select>
+<select id="statsVideo"><option value="" selected>همه ویدئوها</option></select>
 <div id="stats" aria-live="polite"></div>
 </main>
 <script type="module">
@@ -159,6 +159,37 @@ button.addEventListener("click",async function(){
 });
 function add(parent,tag,txt,cls){const el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;if(cls)el.className=cls;parent.append(el);return el;}
 let statsVideos=[];
+let statsLoadPromise=null;
+function populateStatsSelect(preserveSelection=false){
+ const select=$("#statsVideo"),previous=preserveSelection?select.value:"";
+ select.replaceChildren();
+ select.add(new Option("همه ویدئوها",""));
+ statsVideos.forEach(v=>select.add(new Option((v.video_title||v.file_name||"ویدئو")+(v.publish_source_url?" — "+v.publish_source_url:" — لینک خصوصی")+" — "+({active:"فعال",paused:"متوقف",revoked:"لغوشده"}[v.link_status]||"نامشخص")+" — "+new Date(v.created_at).toLocaleDateString("fa-IR"),v.id)));
+ select.disabled=false;
+ select.value=preserveSelection&&statsVideos.some(v=>v.id===previous)?previous:"";
+}
+async function fetchStatsData(){
+ if(statsLoadPromise)return statsLoadPromise;
+ const p=$("#pw").value.trim();
+ if(!p)throw Error("ابتدا رمز مدیریت را وارد کنید.");
+ statsLoadPromise=(async()=>{
+  const r=await fetch(API+"?action=stats",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:"{}"});
+  const j=await r.json();if(!r.ok)throw Error(j.error||"دریافت آمار ناموفق بود.");
+  statsVideos=j.videos||[];
+  populateStatsSelect(true);
+  return statsVideos;
+ })();
+ try{return await statsLoadPromise;}finally{statsLoadPromise=null;}
+}
+$("#pw").addEventListener("change",async()=>{
+ if(!$("#pw").value.trim())return;
+ const out=$("#stats");
+ out.textContent="در حال آماده‌سازی فهرست انتخاب ویدئوها...";
+ try{
+  await fetchStatsData();
+  out.textContent="فهرست ویدئوها آماده است. گزینه موردنظر را انتخاب کنید و دکمه «بارگذاری فهرست آمار» را بزنید.";
+ }catch(e){out.textContent="برای آماده‌سازی فهرست، رمز مدیریت را بررسی کنید: "+e.message;}
+});
 function localDateTimeValue(iso){
  const d=new Date(iso);const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);
  return local.toISOString().slice(0,16);
@@ -226,19 +257,10 @@ function renderSelectedStats(){
 }
 $("#statsVideo").addEventListener("change",renderSelectedStats);
 $("#statsBtn").addEventListener("click",async()=>{
- const p=$("#pw").value.trim(),out=$("#stats"),b=$("#statsBtn"),select=$("#statsVideo");
- if(!p){out.textContent="ابتدا رمز مدیریت را وارد کنید.";return;}
+ const out=$("#stats"),b=$("#statsBtn");
  b.disabled=true;out.textContent="در حال دریافت آمار...";
  try{
-  const r=await fetch(API+"?action=stats",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:"{}"});
-  const j=await r.json();if(!r.ok)throw Error(j.error||"دریافت آمار ناموفق بود.");
-  statsVideos=j.videos||[];
-  select.replaceChildren();
-  if(!statsVideos.length){select.disabled=true;select.add(new Option("هنوز ویدئویی ثبت نشده است.",""));out.textContent="هنوز ویدئویی ثبت نشده است.";return;}
-  select.disabled=false;
-  select.add(new Option("همه ویدئوها",""));
-  statsVideos.forEach(v=>select.add(new Option((v.video_title||v.file_name||"ویدئو")+(v.publish_source_url?" — "+v.publish_source_url:" — لینک خصوصی")+" — "+({active:"فعال",paused:"متوقف",revoked:"لغوشده"}[v.link_status]||"نامشخص")+" — "+new Date(v.created_at).toLocaleDateString("fa-IR"),v.id)));
-  select.value="";
+  await fetchStatsData();
   renderSelectedStats();
  }catch(e){out.textContent="خطا: "+e.message;}
  finally{b.disabled=false;}
