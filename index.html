@@ -25,8 +25,8 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 <label for="mode">نوع انتشار</label>
 <select id="mode"><option value="private" selected>لینک اختصاصی</option><option value="public">لینک عمومی</option></select>
 <div id="publicSourcesBox" hidden>
-<label for="publicSourceInput">آدرس صفحه اینستاگرام یا فیسبوک</label>
-<div class="source-entry"><input id="publicSourceInput" type="url" inputmode="url" placeholder="https://www.instagram.com/yourpage/"><button id="addSourceBtn" type="button" class="secondary">افزودن آدرس</button></div>
+<label for="publicSourceInput">آدرس صفحه یا پروفایل Instagram، Facebook، Telegram یا WhatsApp</label>
+<div class="source-entry"><input id="publicSourceInput" type="url" inputmode="url" placeholder="https://t.me/username یا https://wa.me/..."><button id="addSourceBtn" type="button" class="secondary">افزودن آدرس</button></div>
 <div id="publicSourcesList" aria-live="polite"></div>
 <p class="hint">هر آدرس را جداگانه وارد کنید و دکمه «افزودن آدرس» را بزنید. پس از افزودن، کادر خالی می‌شود. برای هر آدرس یک لینک مستقل ساخته می‌شود؛ حداکثر ۲۰ آدرس.</p>
 </div>
@@ -93,7 +93,8 @@ function addPublishSource(){
  if(!value){sourceInput.focus();return;}
  let parsed;try{parsed=new URL(value);}catch(e){alert("لطفاً یک آدرس معتبر و کامل وارد کنید.");return;}
  const host=parsed.hostname.toLowerCase();
- if(parsed.protocol!=="https:"||!(host==="instagram.com"||host.endsWith(".instagram.com")||host==="facebook.com"||host.endsWith(".facebook.com"))){alert("فقط آدرس HTTPS صفحه‌های Instagram یا Facebook پذیرفته می‌شود.");return;}
+ const allowed=host==="instagram.com"||host.endsWith(".instagram.com")||host==="facebook.com"||host.endsWith(".facebook.com")||host==="fb.com"||host.endsWith(".fb.com")||host==="t.me"||host==="telegram.me"||host==="telegram.org"||host.endsWith(".telegram.org")||host==="wa.me"||host==="whatsapp.com"||host.endsWith(".whatsapp.com");
+ if(parsed.protocol!=="https:"||!allowed||parsed.username||parsed.password){alert("فقط آدرس HTTPS صفحه یا پروفایل Instagram، Facebook، Telegram یا WhatsApp پذیرفته می‌شود.");return;}
  if(publishSources.includes(value)){alert("این آدرس قبلاً اضافه شده است.");return;}
  if(publishSources.length>=20){alert("حداکثر می‌توانید ۲۰ آدرس اضافه کنید.");return;}
  publishSources.push(value);sourceInput.value="";renderPublishSources();sourceInput.focus();
