@@ -22,7 +22,8 @@ function interruptBeforePlay(){
  try{localStorage.setItem("oneview-entry-interrupted-"+token,"1");}catch(e){}
  b.disabled=true;
  m.textContent="صفحه تماشا ترک یا به پس‌زمینه فرستاده شد؛ برای جلوگیری از آماده‌سازی ضبط صفحه، این لینک دیگر قابل استفاده نیست.";
-
+ sendInterruptSignal();
+}
 function sendInterruptSignal(){
  const payload=JSON.stringify({token,visitor_id:visitorId||getVisitorId()});
  try{
