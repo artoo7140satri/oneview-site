@@ -30,6 +30,11 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 <div id="publicSourcesList" aria-live="polite"></div>
 <p class="hint">هر آدرس را جداگانه وارد کنید و دکمه «افزودن آدرس» را بزنید. پس از افزودن، کادر خالی می‌شود. برای هر آدرس یک لینک مستقل ساخته می‌شود؛ حداکثر ۲۰ آدرس.</p>
 </div>
+<div id="entryWindowBox">
+<label for="entryWindow">مهلت شروع تماشا پس از آماده‌شدن لینک (فقط لینک اختصاصی)</label>
+<select id="entryWindow"><option value="10">۱۰ ثانیه</option><option value="15">۱۵ ثانیه</option><option value="20" selected>۲۰ ثانیه</option><option value="25">۲۵ ثانیه</option><option value="30">۳۰ ثانیه</option></select>
+<p class="hint">مجموع زمان بازکردن لینک و زدن دکمه شروع تماشا نباید از این مهلت بیشتر شود. شمارش پس از ساخت موفق لینک آغاز می‌شود.</p>
+</div>
 <div id="publicLimitBox" hidden>
 <label for="maxViewers">حداکثر تعداد تماشاگر برای هر لینک عمومی</label>
 <select id="maxViewers"><option value="5">۵ نفر</option><option value="10" selected>۱۰ نفر</option><option value="20">۲۰ نفر</option><option value="50">۵۰ نفر</option><option value="100">۱۰۰ نفر</option><option value="custom">تعداد دلخواه</option><option value="unlimited">نامحدود</option></select>
@@ -90,7 +95,7 @@ function addPublishSource(){
 }
 $("#addSourceBtn").addEventListener("click",addPublishSource);
 sourceInput.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();addPublishSource();}});
-function syncPublicOptions(){const isPublic=modeSelect.value==="public";publicSourcesBox.hidden=!isPublic;publicLimitBox.hidden=!isPublic;customMaxViewersBox.hidden=maxViewersSelect.value!=="custom";}
+function syncPublicOptions(){const isPublic=modeSelect.value==="public";publicSourcesBox.hidden=!isPublic;publicLimitBox.hidden=!isPublic;customMaxViewersBox.hidden=maxViewersSelect.value!=="custom";$("#entryWindowBox").hidden=isPublic;}
 modeSelect.addEventListener("change",syncPublicOptions);
 maxViewersSelect.addEventListener("change",syncPublicOptions);
 function expiryDate(){
@@ -125,7 +130,7 @@ button.addEventListener("click",async function(){
  if(f.size<1||f.size>52428800){msg.textContent="حجم فایل باید بیشتر از صفر و حداکثر ۵۰ مگابایت باشد.";return;}
  const allowed=["video/mp4","video/webm","video/quicktime","video/x-m4v","video/3gpp"];
  if(!allowed.includes(f.type)){msg.textContent="این فرمت پشتیبانی نمی‌شود. لطفاً MP4 یا WebM انتخاب کنید.";return;}
- let expiresAt;try{expiresAt=expiryDate();}catch(e){msg.textContent=e.message;return;}
+ const entryWindowSeconds=accessMode==="private"?Number($("#entryWindow").value):null;
  button.disabled=true;
  try{
   msg.textContent="در حال بررسی رمز و آماده‌سازی بارگذاری...";
@@ -136,10 +141,11 @@ button.addEventListener("click",async function(){
   const {error:uploadError}=await storageClient.storage.from("oneview").uploadToSignedUrl(j.path,j.token,f,{contentType:f.type,upsert:false});
   if(uploadError)throw Error("بارگذاری ناموفق بود: "+uploadError.message);
   msg.textContent="بارگذاری انجام شد؛ در حال ساخت لینک...";
-  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,video_title:videoTitle,file_size:f.size,expires_at:expiresAt,access_mode:accessMode,publish_sources:accessMode==="public"?publishSources:[],max_viewers:maxViewers})});
+  let expiresAt;try{expiresAt=expiryDate();}catch(e){throw e;}
+  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,video_title:videoTitle,file_size:f.size,expires_at:expiresAt,access_mode:accessMode,publish_sources:accessMode==="public"?publishSources:[],max_viewers:maxViewers,entry_window_seconds:entryWindowSeconds})});
   j=await r.json();if(!r.ok)throw Error(j.error||"ساخت لینک ناموفق بود.");
   const date=new Date(j.expires_at).toLocaleString("fa-IR");const createdLinks=Array.isArray(j.links)&&j.links.length?j.links:[{url:j.url,source_url:""}];
-  msg.replaceChildren(document.createTextNode((accessMode==="private"?"لینک خصوصی آماده است. اولین مرورگر که تماشا را شروع کند، لینک را مصرف می‌کند. ":"لینک‌های عمومی آماده‌اند؛ هر لینک مخصوص یکی از صفحه‌های واردشده است و فقط Chrome مجاز به تماشاست. سقف هر لینک: "+(maxViewers===null?"نامحدود":maxViewers+" نفر")+". ")+"تاریخ انقضا: "+date));
+  msg.replaceChildren(document.createTextNode((accessMode==="private"?"لینک خصوصی آماده است. اولین مرورگر که تماشا را شروع کند، لینک را مصرف می‌کند. مهلت شروع تماشا: "+entryWindowSeconds+" ثانیه از لحظه ثبت لینک. ":"لینک‌های عمومی آماده‌اند؛ هر لینک مخصوص یکی از صفحه‌های واردشده است و فقط Chrome مجاز به تماشاست. سقف هر لینک: "+(maxViewers===null?"نامحدود":maxViewers+" نفر")+". ")+"تاریخ انقضا: "+date));
   createdLinks.forEach((item,i)=>{const block=document.createElement("div");block.style.marginTop="14px";let label="لینک خصوصی";if(item.source_url){try{label="لینک "+(i+1)+" — "+new URL(item.source_url).hostname+" — "+item.source_url;}catch(e){label="لینک "+(i+1);}}const heading=document.createElement("div");heading.textContent=label;heading.style.fontWeight="700";heading.style.marginBottom="6px";const a=document.createElement("a");a.href=item.url;a.textContent=item.url;a.target="_blank";a.rel="noopener";a.className="link";const c=document.createElement("button");c.type="button";c.className="secondary";c.textContent="کپی این لینک";c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(item.url);c.textContent="کپی شد";}catch(e){c.textContent="لطفاً لینک را لمس و کپی کنید";}});block.append(heading,a,c);msg.append(block);});
  }catch(e){msg.textContent="خطا: "+(e.message||"مشکلی رخ داد. اگر اتصال اینترنت ناپایدار است دوباره تلاش کنید.");}
  finally{button.disabled=false;}
@@ -171,6 +177,7 @@ function renderSelectedStats(){
   add(card,"div","وضعیت لینک: "+({active:"فعال",paused:"متوقف موقت",revoked:"لغوشده"}[v.link_status]||"نامشخص"),"hint status-"+(v.link_status||"active"));
   add(card,"div","انقضا: "+new Date(v.expires_at).toLocaleString("fa-IR"),"hint");
   add(card,"div","تاریخ ساخت: "+new Date(v.created_at).toLocaleString("fa-IR"),"hint");
+  if(v.access_mode==="private"&&v.entry_window_seconds)add(card,"div","مهلت شروع تماشا: "+v.entry_window_seconds+" ثانیه | پایان مهلت: "+(v.entry_deadline_at?new Date(v.entry_deadline_at).toLocaleTimeString("fa-IR"):"نامشخص"),"hint");
   const management=add(card,"div",undefined,"management");
   add(management,"strong","مدیریت این لینک");
   const toggle=add(management,"button",v.link_status==="paused"?"فعال‌سازی دوباره":"توقف موقت","secondary");
