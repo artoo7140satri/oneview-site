@@ -15,25 +15,46 @@ const token=new URLSearchParams(location.search).get("t")||"";
 function isChromeUA(ua){return (ua.includes("Chrome/")||ua.includes("CriOS/"))&&!["Edg/","OPR/","SamsungBrowser/","Instagram","FBAN","FBAV","; wv)"].some(x=>ua.includes(x));}
 const b=document.querySelector("#start"),m=document.querySelector("#msg"),v=document.querySelector("#v"),wrap=document.querySelector("#playerWrap"),wm=document.querySelector("#watermark");
 let visitorId="", furthestTime=0, playbackEnded=false, playbackClaimed=false;
-let entryInterrupted=false;
+let entryInterrupted=false, accessMode="", accessTerminated=false;
 function interruptBeforePlay(){
  if(playbackClaimed||entryInterrupted)return;
  entryInterrupted=true;
  try{localStorage.setItem("oneview-entry-interrupted-"+token,"1");}catch(e){}
  b.disabled=true;
  m.textContent="صفحه تماشا ترک یا به پس‌زمینه فرستاده شد؛ برای جلوگیری از آماده‌سازی ضبط صفحه، این لینک دیگر قابل استفاده نیست.";
+
+function sendInterruptSignal(){
  const payload=JSON.stringify({token,visitor_id:visitorId||getVisitorId()});
  try{
   if(navigator.sendBeacon)navigator.sendBeacon(API+"?action=interrupt",new Blob([payload],{type:"text/plain"}));
   else fetch(API+"?action=interrupt",{method:"POST",headers:{"content-type":"application/json"},body:payload,keepalive:true}).catch(()=>{});
  }catch(e){}
 }
+function terminatePrivateAccess(){
+ if(accessTerminated)return;
+ accessTerminated=true;
+ entryInterrupted=true;
+ try{localStorage.setItem("oneview-entry-interrupted-"+token,"1");}catch(e){}
+ try{v.pause();v.removeAttribute("src");v.load();}catch(e){}
+ wrap.style.display="none";
+ b.disabled=true;
+ m.textContent="از صفحه تماشا خارج شدید یا آن را به پس‌زمینه فرستادید؛ دسترسی این لینک برای همیشه پایان یافت و امکان ادامه یا پخش دوباره وجود ندارد.";
+ sendInterruptSignal();
+}
 function pauseForBackground(){
- if(playbackClaimed&&!v.paused){v.pause();m.textContent="برای ادامه تماشا، دوباره به همین صفحه برگردید و پخش را دستی ادامه دهید.";}
+ if(playbackClaimed&&accessMode==="private")terminatePrivateAccess();
+ else if(playbackClaimed&&!v.paused){v.pause();m.textContent="برای ادامه تماشا، دوباره به همین صفحه برگردید و پخش را دستی ادامه دهید.";}
  else if(!playbackClaimed)interruptBeforePlay();
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseForBackground();});
-window.addEventListener("pagehide",()=>{if(playbackClaimed)v.pause();else interruptBeforePlay();});
+window.addEventListener("pagehide",()=>{
+ if(playbackClaimed&&accessMode==="private")terminatePrivateAccess();
+ else if(playbackClaimed)v.pause();
+ else interruptBeforePlay();
+});
+window.addEventListener("pageshow",()=>{
+ try{if(localStorage.getItem("oneview-entry-interrupted-"+token)==="1"&&accessMode==="private")terminatePrivateAccess();}catch(e){}
+});
 document.addEventListener("copy",e=>e.preventDefault());
 document.addEventListener("cut",e=>e.preventDefault());
 document.addEventListener("dragstart",e=>e.preventDefault());
@@ -110,6 +131,7 @@ async function initialize(){
   const info=deviceInfo();
   const r=await fetch(API+"?action=visit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId,...info})});
   const j=await r.json();if(!r.ok)throw Error(j.error||"این لینک معتبر نیست یا منقضی شده است.");
+  accessMode=j.access_mode||"";
   if(j.access_mode==="public"&&!isChromeUA(navigator.userAgent||"")){m.textContent="این لینک عمومی فقط در مرورگر Chrome قابل تماشا است. لینک را در Chrome باز کنید.";return;}
   if(j.already_viewed){m.textContent=j.access_mode==="private"?"این لینک قبلاً در یک مرورگر مصرف شده است و دیگر قابل تماشا نیست.":"این مرورگر قبلاً تماشای این ویدئو را شروع کرده است؛ امکان تماشای دوباره وجود ندارد.";return;}
   m.textContent="لینک معتبر است. برای شروع تماشا دکمه زیر را بزنید.";
@@ -117,6 +139,8 @@ async function initialize(){
  }catch(e){m.textContent=e.message||"بررسی لینک ناموفق بود.";}
 }
 b.onclick=async()=>{
+ if(accessTerminated||entryInterrupted){b.disabled=true;return;}
+ try{if(localStorage.getItem("oneview-entry-interrupted-"+token)==="1"){terminatePrivateAccess();return;}}catch(e){}
  b.disabled=true;m.textContent="";
  try{
   const r=await fetch(API+"?action=claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId})});
