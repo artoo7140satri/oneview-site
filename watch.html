@@ -15,9 +15,24 @@ const token=new URLSearchParams(location.search).get("t")||"";
 function isChromeUA(ua){return (ua.includes("Chrome/")||ua.includes("CriOS/"))&&!["Edg/","OPR/","SamsungBrowser/","Instagram","FBAN","FBAV","; wv)"].some(x=>ua.includes(x));}
 const b=document.querySelector("#start"),m=document.querySelector("#msg"),v=document.querySelector("#v"),wrap=document.querySelector("#playerWrap"),wm=document.querySelector("#watermark");
 let visitorId="", furthestTime=0, playbackEnded=false, playbackClaimed=false;
-function pauseForBackground(){if(playbackClaimed&&!v.paused){v.pause();m.textContent="برای ادامه تماشا، دوباره به همین صفحه برگردید و پخش را دستی ادامه دهید.";}}
+let entryInterrupted=false;
+function interruptBeforePlay(){
+ if(playbackClaimed||entryInterrupted)return;
+ entryInterrupted=true;
+ b.disabled=true;
+ m.textContent="صفحه تماشا ترک یا به پس‌زمینه فرستاده شد؛ برای جلوگیری از آماده‌سازی ضبط صفحه، این لینک دیگر قابل استفاده نیست.";
+ const payload=JSON.stringify({token,visitor_id:visitorId||getVisitorId()});
+ try{
+  if(navigator.sendBeacon)navigator.sendBeacon(API+"?action=interrupt",new Blob([payload],{type:"text/plain"}));
+  else fetch(API+"?action=interrupt",{method:"POST",headers:{"content-type":"application/json"},body:payload,keepalive:true}).catch(()=>{});
+ }catch(e){}
+}
+function pauseForBackground(){
+ if(playbackClaimed&&!v.paused){v.pause();m.textContent="برای ادامه تماشا، دوباره به همین صفحه برگردید و پخش را دستی ادامه دهید.";}
+ else if(!playbackClaimed)interruptBeforePlay();
+}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseForBackground();});
-window.addEventListener("pagehide",()=>{if(playbackClaimed)v.pause();});
+window.addEventListener("pagehide",()=>{if(playbackClaimed)v.pause();else interruptBeforePlay();});
 document.addEventListener("copy",e=>e.preventDefault());
 document.addEventListener("cut",e=>e.preventDefault());
 document.addEventListener("dragstart",e=>e.preventDefault());
