@@ -31,7 +31,7 @@ function sendInterruptSignal(){
   else fetch(API+"?action=interrupt",{method:"POST",headers:{"content-type":"application/json"},body:payload,keepalive:true}).catch(()=>{});
  }catch(e){}
 }
-function terminatePrivateAccess(){
+function terminatePlaybackAccess(){
  if(accessTerminated)return;
  accessTerminated=true;
  entryInterrupted=true;
@@ -39,22 +39,22 @@ function terminatePrivateAccess(){
  try{v.pause();v.removeAttribute("src");v.load();}catch(e){}
  wrap.style.display="none";
  b.disabled=true;
- m.textContent="از صفحه تماشا خارج شدید یا آن را به پس‌زمینه فرستادید؛ دسترسی این لینک برای همیشه پایان یافت و امکان ادامه یا پخش دوباره وجود ندارد.";
+ m.textContent="از صفحه تماشا خارج شدید یا آن را به پس‌زمینه فرستادید؛ دسترسی شما به این لینک برای همیشه پایان یافت و امکان ادامه یا پخش دوباره وجود ندارد.";
  sendInterruptSignal();
 }
 function pauseForBackground(){
- if(playbackClaimed&&accessMode==="private")terminatePrivateAccess();
+ if(playbackClaimed)terminatePlaybackAccess();
  else if(playbackClaimed&&!v.paused){v.pause();m.textContent="برای ادامه تماشا، دوباره به همین صفحه برگردید و پخش را دستی ادامه دهید.";}
  else if(!playbackClaimed)interruptBeforePlay();
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseForBackground();});
 window.addEventListener("pagehide",()=>{
- if(playbackClaimed&&accessMode==="private")terminatePrivateAccess();
+ if(playbackClaimed&&accessMode==="private")terminatePlaybackAccess();
  else if(playbackClaimed)v.pause();
  else interruptBeforePlay();
 });
 window.addEventListener("pageshow",()=>{
- try{if(localStorage.getItem("oneview-entry-interrupted-"+token)==="1"&&accessMode==="private")terminatePrivateAccess();}catch(e){}
+ try{if(localStorage.getItem("oneview-entry-interrupted-"+token)==="1")terminatePlaybackAccess();}catch(e){}
 });
 document.addEventListener("copy",e=>e.preventDefault());
 document.addEventListener("cut",e=>e.preventDefault());
@@ -141,7 +141,7 @@ async function initialize(){
 }
 b.onclick=async()=>{
  if(accessTerminated||entryInterrupted){b.disabled=true;return;}
- try{if(localStorage.getItem("oneview-entry-interrupted-"+token)==="1"){terminatePrivateAccess();return;}}catch(e){}
+ try{if(localStorage.getItem("oneview-entry-interrupted-"+token)==="1"){terminatePlaybackAccess();return;}}catch(e){}
  b.disabled=true;m.textContent="";
  try{
   const r=await fetch(API+"?action=claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId})});
