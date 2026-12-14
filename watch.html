@@ -8,13 +8,13 @@ h1{font-size:24px;margin:0 0 10px}p{line-height:1.9;color:#566273}button{width:1
 video{display:none;width:100%;background:#111;border-radius:12px}#playerWrap{display:none;position:relative;width:100%;margin-top:18px;background:#111;border-radius:12px;overflow:hidden}#watermark{position:absolute;z-index:2;top:12%;left:5%;padding:6px 9px;border-radius:6px;background:#0009;color:#fff;font-size:12px;font-weight:700;letter-spacing:1px;pointer-events:none;user-select:none;animation:wmMove 24s linear infinite}@keyframes wmMove{0%,100%{top:12%;left:5%}25%{top:12%;left:65%}50%{top:72%;left:65%}75%{top:72%;left:5%}}body,main{-webkit-user-select:none;user-select:none}#msg:empty{display:none}
 </style></head><body><main>
 <h1>ویدئوی خصوصی</h1><p id="msg">در حال بررسی لینک...</p>
-<button id="start" disabled>شروع تماشا</button><div id="playerWrap"><video id="v" controls controlsList="nodownload noplaybackrate" disablePictureInPicture disableRemotePlayback playsinline preload="none"></video><div id="watermark" aria-hidden="true"></div></div>
+<button id="start" disabled hidden>شروع تماشا</button><div id="playerWrap"><video id="v" controls controlsList="nodownload noplaybackrate" disablePictureInPicture disableRemotePlayback playsinline preload="none"></video><div id="watermark" aria-hidden="true"></div></div>
 </main><script>
 const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview";
 const token=new URLSearchParams(location.search).get("t")||"";
 function isChromeUA(ua){return (ua.includes("Chrome/")||ua.includes("CriOS/"))&&!["Edg/","OPR/","SamsungBrowser/","Instagram","FBAN","FBAV","; wv)"].some(x=>ua.includes(x));}
 const b=document.querySelector("#start"),m=document.querySelector("#msg"),v=document.querySelector("#v"),wrap=document.querySelector("#playerWrap"),wm=document.querySelector("#watermark");
-let visitorId="", furthestTime=0, playbackEnded=false, playbackClaimed=false, sessionInfo=null;
+let visitorId="", furthestTime=0, playbackEnded=false, playbackClaimed=false, sessionInfo=null, buttonShownAt=0;
 let entryInterrupted=false, accessMode="", accessTerminated=false;
 function interruptBeforePlay(){
  if(playbackClaimed||entryInterrupted)return;
@@ -134,7 +134,9 @@ async function initialize(){
   const j=await r.json();if(!r.ok)throw Error(j.error||"این لینک معتبر نیست یا منقضی شده است.");
   accessMode=j.access_mode||"";
   if(j.already_viewed){m.textContent=j.access_mode==="private"?"این لینک قبلاً در یک مرورگر مصرف شده است و دیگر قابل تماشا نیست.":"این مرورگر قبلاً تماشای این ویدئو را شروع کرده است؛ امکان تماشای دوباره وجود ندارد.";return;}
-  m.textContent="لینک معتبر است. برای شروع تماشا دکمه زیر را بزنید.";
+  m.textContent="لینک معتبر است. مهلت شروع تماشا از زمان نمایش دکمه محاسبه می‌شود.";
+  buttonShownAt=Date.now();
+  b.hidden=false;
   b.disabled=false;
  }catch(e){m.textContent=e.message||"بررسی لینک ناموفق بود.";}
 }
@@ -143,7 +145,7 @@ b.onclick=async()=>{
  try{if(localStorage.getItem("oneview-entry-interrupted-"+token)==="1"){terminatePlaybackAccess();return;}}catch(e){}
  b.disabled=true;m.textContent="";
  try{
-  const r=await fetch(API+"?action=claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId,...(sessionInfo||deviceInfo())})});
+  const r=await fetch(API+"?action=claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId,button_shown_at:buttonShownAt,button_clicked_at:Date.now(),...(sessionInfo||deviceInfo())})});
   const j=await r.json();if(!r.ok)throw Error(j.error||"این مرورگر قبلاً ویدئو را تماشا کرده یا لینک منقضی شده است.");
   playbackClaimed=true;
   wm.textContent="کد بیننده: "+visitorId.slice(-6).toUpperCase();
