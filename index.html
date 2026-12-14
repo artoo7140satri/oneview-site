@@ -24,11 +24,16 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 <label for="pw">رمز مدیریت</label><input id="pw" type="password" autocomplete="current-password" placeholder="رمز مدیریت">
 <label for="mode">نوع انتشار</label>
 <select id="mode"><option value="private" selected>لینک اختصاصی</option><option value="public">لینک عمومی</option></select>
+<div id="publicPlatformBox" hidden>
+<label for="publicPlatform">پلتفرم انتشار لینک عمومی</label>
+<select id="publicPlatform"><option value="instagram" selected>اینستاگرام</option><option value="facebook">فیسبوک</option><option value="telegram">تلگرام (آزمایشی، بدون اعتبارسنجی مبدأ)</option><option value="whatsapp">واتساپ (آزمایشی، بدون اعتبارسنجی مبدأ)</option></select>
+<p class="hint">برای اینستاگرام و فیسبوک، آدرس صفحه الزامی است و لینک فقط از همان پلتفرم پذیرفته می‌شود. برای تلگرام و واتساپ فعلاً ثبت آدرس لازم نیست و لینک بدون بررسی مبدأ ساخته می‌شود.</p>
+</div>
 <div id="publicSourcesBox" hidden>
-<label for="publicSourceInput">آدرس صفحه یا پروفایل Instagram، Facebook، Telegram یا WhatsApp</label>
-<div class="source-entry"><input id="publicSourceInput" type="url" inputmode="url" placeholder="https://t.me/username یا https://wa.me/..."><button id="addSourceBtn" type="button" class="secondary">افزودن آدرس</button></div>
+<label for="publicSourceInput">آدرس صفحه یا پروفایل انتخاب‌شده</label>
+<div class="source-entry"><input id="publicSourceInput" type="url" inputmode="url" placeholder="https://www.instagram.com/username/ یا https://www.facebook.com/username"><button id="addSourceBtn" type="button" class="secondary">افزودن آدرس</button></div>
 <div id="publicSourcesList" aria-live="polite"></div>
-<p class="hint">هر آدرس را جداگانه وارد کنید و دکمه «افزودن آدرس» را بزنید. پس از افزودن، کادر خالی می‌شود. برای هر آدرس یک لینک مستقل ساخته می‌شود؛ حداکثر ۲۰ آدرس.</p>
+<p class="hint">برای هر آدرس یک لینک مستقل ساخته می‌شود؛ حداکثر ۲۰ آدرس.</p>
 </div>
 <div id="entryWindowBox">
 <label for="entryWindow">مهلت شروع تماشا پس از آماده‌شدن لینک (فقط لینک اختصاصی)</label>
@@ -75,7 +80,7 @@ const PUBLIC_KEY="sb_publishable_ALhQSrofmdYd6cxKuH4zVA_UYsGvb_u";
 const $=s=>document.querySelector(s);
 const button=$("#go"),msg=$("#msg"),expiry=$("#expiry"),customBox=$("#customBox"),durationBox=$("#durationBox");
 expiry.addEventListener("change",()=>{customBox.hidden=expiry.value!=="custom";durationBox.hidden=expiry.value!=="duration";});
-const modeSelect=$("#mode"),publicSourcesBox=$("#publicSourcesBox"),publicLimitBox=$("#publicLimitBox"),maxViewersSelect=$("#maxViewers"),customMaxViewersBox=$("#customMaxViewersBox");
+const modeSelect=$("#mode"),publicSourcesBox=$("#publicSourcesBox"),publicPlatformBox=$("#publicPlatformBox"),publicPlatformSelect=$("#publicPlatform"),publicLimitBox=$("#publicLimitBox"),maxViewersSelect=$("#maxViewers"),customMaxViewersBox=$("#customMaxViewersBox");
 const publishSources=[];
 const sourceInput=$("#publicSourceInput"),sourceList=$("#publicSourcesList");
 function renderPublishSources(){
@@ -92,17 +97,18 @@ function addPublishSource(){
  const value=sourceInput.value.trim();
  if(!value){sourceInput.focus();return;}
  let parsed;try{parsed=new URL(value);}catch(e){alert("لطفاً یک آدرس معتبر و کامل وارد کنید.");return;}
- const host=parsed.hostname.toLowerCase();
- const allowed=host==="instagram.com"||host.endsWith(".instagram.com")||host==="facebook.com"||host.endsWith(".facebook.com")||host==="fb.com"||host.endsWith(".fb.com")||host==="t.me"||host==="telegram.me"||host==="telegram.org"||host.endsWith(".telegram.org")||host==="wa.me"||host==="whatsapp.com"||host.endsWith(".whatsapp.com");
- if(parsed.protocol!=="https:"||!allowed||parsed.username||parsed.password){alert("فقط آدرس HTTPS صفحه یا پروفایل Instagram، Facebook، Telegram یا WhatsApp پذیرفته می‌شود.");return;}
+ const host=parsed.hostname.toLowerCase(),selected=publicPlatformSelect.value;
+ const matches=selected==="instagram"?(host==="instagram.com"||host.endsWith(".instagram.com")):selected==="facebook"?(host==="facebook.com"||host.endsWith(".facebook.com")||host==="fb.com"||host.endsWith(".fb.com")):false;
+ if(parsed.protocol!=="https:"||!matches||parsed.username||parsed.password){alert("آدرس واردشده باید HTTPS و متعلق به پلتفرم انتخاب‌شده باشد.");return;}
  if(publishSources.includes(value)){alert("این آدرس قبلاً اضافه شده است.");return;}
  if(publishSources.length>=20){alert("حداکثر می‌توانید ۲۰ آدرس اضافه کنید.");return;}
  publishSources.push(value);sourceInput.value="";renderPublishSources();sourceInput.focus();
 }
 $("#addSourceBtn").addEventListener("click",addPublishSource);
 sourceInput.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();addPublishSource();}});
-function syncPublicOptions(){const isPublic=modeSelect.value==="public";publicSourcesBox.hidden=!isPublic;publicLimitBox.hidden=!isPublic;customMaxViewersBox.hidden=maxViewersSelect.value!=="custom";$("#entryWindowBox").hidden=isPublic;$("#publicEntryWindowBox").hidden=!isPublic;}
+function syncPublicOptions(){const isPublic=modeSelect.value==="public",needsSource=publicPlatformSelect.value==="instagram"||publicPlatformSelect.value==="facebook";publicPlatformBox.hidden=!isPublic;publicSourcesBox.hidden=!(isPublic&&needsSource);publicLimitBox.hidden=!isPublic;customMaxViewersBox.hidden=maxViewersSelect.value!=="custom";$("#entryWindowBox").hidden=isPublic;$("#publicEntryWindowBox").hidden=!isPublic;}
 modeSelect.addEventListener("change",syncPublicOptions);
+publicPlatformSelect.addEventListener("change",()=>{publishSources.splice(0,publishSources.length);sourceInput.value="";renderPublishSources();syncPublicOptions();});
 maxViewersSelect.addEventListener("change",syncPublicOptions);
 function expiryDate(){
  if(expiry.value==="duration"){
@@ -124,7 +130,7 @@ function expiryDate(){
 }
 button.addEventListener("click",async function(){
  const f=$("#file").files[0],p=$("#pw").value.trim(),videoTitle=$("#videoTitle").value.trim();
- const accessMode=$("#mode").value;if(accessMode==="public"&&(publishSources.length<1||publishSources.length>20)){msg.textContent="برای انتشار عمومی حداقل یک و حداکثر ۲۰ آدرس را با دکمه «افزودن آدرس» ثبت کنید.";return;}
+ const accessMode=$("#mode").value,publicPlatform=accessMode==="public"?publicPlatformSelect.value:null,needsSource=publicPlatform==="instagram"||publicPlatform==="facebook";if(accessMode==="public"&&needsSource&&(publishSources.length<1||publishSources.length>20)){msg.textContent="برای اینستاگرام و فیسبوک حداقل یک و حداکثر ۲۰ آدرس معتبر از همان پلتفرم ثبت کنید.";return;}
  let maxViewers=null;
  if(accessMode==="public"&&maxViewersSelect.value!=="unlimited"){
   if(maxViewersSelect.value==="custom"){maxViewers=Number($("#customMaxViewers").value);if(!Number.isInteger(maxViewers)||maxViewers<1||maxViewers>10000){msg.textContent="تعداد تماشاگر باید عددی بین ۱ تا ۱۰۰۰۰ باشد.";return;}}
@@ -150,11 +156,11 @@ button.addEventListener("click",async function(){
   if(uploadError)throw Error("بارگذاری ناموفق بود: "+uploadError.message);
   msg.textContent="بارگذاری انجام شد؛ در حال ساخت لینک...";
   let expiresAt;try{expiresAt=expiryDate();}catch(e){throw e;}
-  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,video_title:videoTitle,file_size:f.size,expires_at:expiresAt,access_mode:accessMode,publish_sources:accessMode==="public"?publishSources:[],max_viewers:maxViewers,entry_window_seconds:entryWindowSeconds,public_entry_window_seconds:publicEntryWindowSeconds})});
+  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,video_title:videoTitle,file_size:f.size,expires_at:expiresAt,access_mode:accessMode,publish_platform:publicPlatform,publish_sources:accessMode==="public"?publishSources:[],max_viewers:maxViewers,entry_window_seconds:entryWindowSeconds,public_entry_window_seconds:publicEntryWindowSeconds})});
   j=await r.json();if(!r.ok)throw Error(j.error||"ساخت لینک ناموفق بود.");
   const date=new Date(j.expires_at).toLocaleString("fa-IR");const createdLinks=Array.isArray(j.links)&&j.links.length?j.links:[{url:j.url,source_url:""}];
-  msg.replaceChildren(document.createTextNode((accessMode==="private"?"لینک خصوصی آماده است. اولین مرورگر که تماشا را شروع کند، لینک را مصرف می‌کند. مهلت شروع تماشا: "+entryWindowSeconds+" ثانیه از لحظه فعال‌شدن دکمه شروع تماشا. ":"لینک‌های عمومی آماده‌اند؛ هر لینک مخصوص یکی از صفحه‌های واردشده است و فقط از همان پلتفرم قابل استفاده است. مهلت شروع تماشا پس از فعال‌شدن دکمه آغاز می‌شود. سقف هر لینک: "+(maxViewers===null?"نامحدود":maxViewers+" نفر")+". ")+"تاریخ انقضا: "+date));
-  createdLinks.forEach((item,i)=>{const block=document.createElement("div");block.style.marginTop="14px";let label="لینک خصوصی";if(item.source_url){try{label="لینک "+(i+1)+" — "+new URL(item.source_url).hostname+" — "+item.source_url;}catch(e){label="لینک "+(i+1);}}const heading=document.createElement("div");heading.textContent=label;heading.style.fontWeight="700";heading.style.marginBottom="6px";const a=document.createElement("a");a.href=item.url;a.textContent=item.url;a.target="_blank";a.rel="noopener";a.className="link";const c=document.createElement("button");c.type="button";c.className="secondary";c.textContent="کپی این لینک";c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(item.url);c.textContent="کپی شد";}catch(e){c.textContent="لطفاً لینک را لمس و کپی کنید";}});block.append(heading,a,c);msg.append(block);});
+  msg.replaceChildren(document.createTextNode((accessMode==="private"?"لینک خصوصی آماده است. اولین مرورگر که تماشا را شروع کند، لینک را مصرف می‌کند. مهلت شروع تماشا: "+entryWindowSeconds+" ثانیه از لحظه فعال‌شدن دکمه شروع تماشا. ":"لینک عمومی "+({instagram:"اینستاگرام",facebook:"فیسبوک",telegram:"تلگرام (آزمایشی، بدون اعتبارسنجی مبدأ)",whatsapp:"واتساپ (آزمایشی، بدون اعتبارسنجی مبدأ)"}[publicPlatform])+" آماده است؛ "+(needsSource?"هر لینک فقط از همان پلتفرم قابل استفاده است. ":"برای آزمایش، ورود از هر پلتفرمی مجاز است. ")+"مهلت شروع تماشا پس از فعال‌شدن دکمه آغاز می‌شود. سقف هر لینک: "+(maxViewers===null?"نامحدود":maxViewers+" نفر")+". ")+"تاریخ انقضا: "+date));
+  createdLinks.forEach((item,i)=>{const block=document.createElement("div");block.style.marginTop="14px";let label=accessMode==="public"?"لینک عمومی — "+({instagram:"اینستاگرام",facebook:"فیسبوک",telegram:"تلگرام (آزمایشی)",whatsapp:"واتساپ (آزمایشی)"}[publicPlatform]):"لینک خصوصی";if(item.source_url){try{label="لینک "+(i+1)+" — "+new URL(item.source_url).hostname+" — "+item.source_url;}catch(e){label="لینک "+(i+1);}}const heading=document.createElement("div");heading.textContent=label;heading.style.fontWeight="700";heading.style.marginBottom="6px";const a=document.createElement("a");a.href=item.url;a.textContent=item.url;a.target="_blank";a.rel="noopener";a.className="link";const c=document.createElement("button");c.type="button";c.className="secondary";c.textContent="کپی این لینک";c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(item.url);c.textContent="کپی شد";}catch(e){c.textContent="لطفاً لینک را لمس و کپی کنید";}});block.append(heading,a,c);msg.append(block);});
  }catch(e){msg.textContent="خطا: "+(e.message||"مشکلی رخ داد. اگر اتصال اینترنت ناپایدار است دوباره تلاش کنید.");}
  finally{button.disabled=false;}
 });
@@ -165,7 +171,7 @@ function populateStatsSelect(preserveSelection=false){
  const select=$("#statsVideo"),previous=preserveSelection?select.value:"";
  select.replaceChildren();
  select.add(new Option("همه ویدئوها",""));
- statsVideos.forEach(v=>select.add(new Option((v.video_title||v.file_name||"ویدئو")+(v.publish_source_url?" — "+v.publish_source_url:" — لینک خصوصی")+" — "+({active:"فعال",paused:"متوقف",revoked:"لغوشده"}[v.link_status]||"نامشخص")+" — "+new Date(v.created_at).toLocaleDateString("fa-IR"),v.id)));
+ statsVideos.forEach(v=>select.add(new Option((v.video_title||v.file_name||"ویدئو")+(v.publish_source_url?" — "+v.publish_source_url:(v.publish_platform?" — "+({instagram:"اینستاگرام",facebook:"فیسبوک",telegram:"تلگرام (آزمایشی)",whatsapp:"واتساپ (آزمایشی)"}[v.publish_platform]||"لینک عمومی"):" — لینک خصوصی"))+" — "+({active:"فعال",paused:"متوقف",revoked:"لغوشده"}[v.link_status]||"نامشخص")+" — "+new Date(v.created_at).toLocaleDateString("fa-IR"),v.id)));
  select.disabled=false;
  select.value=preserveSelection&&statsVideos.some(v=>v.id===previous)?previous:"";
 }
@@ -211,7 +217,7 @@ function renderSelectedStats(){
  list.forEach(v=>{
   const card=add(out,"section",undefined,"video-stat");
   add(card,"strong",v.video_title||v.file_name||"ویدئو");
-  add(card,"div","نام فایل: "+(v.file_name||"نامشخص"),"hint");if(v.publish_source_url)add(card,"div","صفحه انتشار: "+v.publish_source_url,"event");
+  add(card,"div","نام فایل: "+(v.file_name||"نامشخص"),"hint");if(v.publish_source_url)add(card,"div","صفحه انتشار: "+v.publish_source_url,"event");else if(v.publish_platform)add(card,"div","پلتفرم انتشار: "+({instagram:"اینستاگرام",facebook:"فیسبوک",telegram:"تلگرام (آزمایشی)",whatsapp:"واتساپ (آزمایشی)"}[v.publish_platform]||v.publish_platform),"event");
   add(card,"div","بازدید صفحه: "+v.page_views+" | شروع تماشا: "+v.watch_starts+" / سقف: "+(v.access_mode==="public"?(v.max_viewers===null?"نامحدود":v.max_viewers+" نفر"):"یک مرورگر"));
   add(card,"div","وضعیت لینک: "+({active:"فعال",paused:"متوقف موقت",revoked:"لغوشده"}[v.link_status]||"نامشخص"),"hint status-"+(v.link_status||"active"));
   add(card,"div","انقضا: "+new Date(v.expires_at).toLocaleString("fa-IR"),"hint");
