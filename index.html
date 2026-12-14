@@ -56,7 +56,7 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 <div id="customBox" hidden><label for="customDate">تاریخ و ساعت پایان اعتبار</label><input id="customDate" type="datetime-local"></div>
 <button id="go" type="button">بارگذاری و ساخت لینک</button>
 <div id="msg" role="status" aria-live="polite">ابتدا رمز مدیریت و ویدئو را انتخاب کنید.</div>
-<p class="hint">در حالت خصوصی فقط اولین مرورگری که تماشا را شروع کند لینک را مصرف می‌کند. در حالت عمومی، فقط Chrome مجاز است و هر مرورگر Chrome یک بار می‌تواند تماشا کند. زمان دلخواه بر اساس ساعت محلی دستگاه مدیریت تعیین و به‌صورت دقیق در سرور ذخیره می‌شود.</p>
+<p class="hint">در حالت خصوصی فقط اولین مرورگری که تماشا را شروع کند لینک را مصرف می‌کند. در حالت عمومی هر لینک فقط از همان پلتفرمی قابل استفاده است که برای آن ثبت شده است. مهلت شروع تماشا از زمان فعال‌شدن دکمه «شروع تماشا» محاسبه می‌شود.</p>
 <hr style="border:0;border-top:1px solid #e7ebf0;margin:26px 0">
 <h2>آمار بازدیدها</h2>
 <p class="hint">برای دیدن آمار، رمز مدیریت را وارد کنید و دکمه زیر را بزنید. IP افراد ذخیره نمی‌شود؛ اطلاعات مرورگر، سیستم‌عامل و پلتفرم نمایش داده می‌شود.</p>
@@ -153,7 +153,7 @@ button.addEventListener("click",async function(){
   r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,video_title:videoTitle,file_size:f.size,expires_at:expiresAt,access_mode:accessMode,publish_sources:accessMode==="public"?publishSources:[],max_viewers:maxViewers,entry_window_seconds:entryWindowSeconds,public_entry_window_seconds:publicEntryWindowSeconds})});
   j=await r.json();if(!r.ok)throw Error(j.error||"ساخت لینک ناموفق بود.");
   const date=new Date(j.expires_at).toLocaleString("fa-IR");const createdLinks=Array.isArray(j.links)&&j.links.length?j.links:[{url:j.url,source_url:""}];
-  msg.replaceChildren(document.createTextNode((accessMode==="private"?"لینک خصوصی آماده است. اولین مرورگر که تماشا را شروع کند، لینک را مصرف می‌کند. مهلت شروع تماشا: "+entryWindowSeconds+" ثانیه از لحظه ثبت لینک. ":"لینک‌های عمومی آماده‌اند؛ هر لینک مخصوص یکی از صفحه‌های واردشده است و فقط Chrome مجاز به تماشاست. سقف هر لینک: "+(maxViewers===null?"نامحدود":maxViewers+" نفر")+". ")+"تاریخ انقضا: "+date));
+  msg.replaceChildren(document.createTextNode((accessMode==="private"?"لینک خصوصی آماده است. اولین مرورگر که تماشا را شروع کند، لینک را مصرف می‌کند. مهلت شروع تماشا: "+entryWindowSeconds+" ثانیه از لحظه فعال‌شدن دکمه شروع تماشا. ":"لینک‌های عمومی آماده‌اند؛ هر لینک مخصوص یکی از صفحه‌های واردشده است و فقط از همان پلتفرم قابل استفاده است. مهلت شروع تماشا پس از فعال‌شدن دکمه آغاز می‌شود. سقف هر لینک: "+(maxViewers===null?"نامحدود":maxViewers+" نفر")+". ")+"تاریخ انقضا: "+date));
   createdLinks.forEach((item,i)=>{const block=document.createElement("div");block.style.marginTop="14px";let label="لینک خصوصی";if(item.source_url){try{label="لینک "+(i+1)+" — "+new URL(item.source_url).hostname+" — "+item.source_url;}catch(e){label="لینک "+(i+1);}}const heading=document.createElement("div");heading.textContent=label;heading.style.fontWeight="700";heading.style.marginBottom="6px";const a=document.createElement("a");a.href=item.url;a.textContent=item.url;a.target="_blank";a.rel="noopener";a.className="link";const c=document.createElement("button");c.type="button";c.className="secondary";c.textContent="کپی این لینک";c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(item.url);c.textContent="کپی شد";}catch(e){c.textContent="لطفاً لینک را لمس و کپی کنید";}});block.append(heading,a,c);msg.append(block);});
  }catch(e){msg.textContent="خطا: "+(e.message||"مشکلی رخ داد. اگر اتصال اینترنت ناپایدار است دوباره تلاش کنید.");}
  finally{button.disabled=false;}
@@ -218,7 +218,7 @@ function renderSelectedStats(){
   add(card,"div","تاریخ ساخت: "+new Date(v.created_at).toLocaleString("fa-IR"),"hint");
   if(v.access_mode==="private"&&v.entry_window_seconds)add(card,"div","مهلت شروع تماشا: "+v.entry_window_seconds+" ثانیه | پایان مهلت: "+(v.entry_deadline_at?new Date(v.entry_deadline_at).toLocaleTimeString("fa-IR"):"نامشخص"),"hint");
   if(v.entry_interrupted_at)add(card,"div","مخاطب پیش از شروع پخش از صفحه خارج شده یا آن را به پس‌زمینه فرستاده است.","event");
-  if(v.access_mode==="public"&&v.public_entry_window_seconds)add(card,"div","مهلت شروع تماشا پس از بازشدن مرورگر: "+v.public_entry_window_seconds+" ثانیه","hint");
+  if(v.access_mode==="public"&&v.public_entry_window_seconds)add(card,"div","مهلت شروع تماشا پس از فعال‌شدن دکمه: "+v.public_entry_window_seconds+" ثانیه","hint");
   const management=add(card,"div",undefined,"management");
   add(management,"strong","مدیریت این لینک");
   const toggle=add(management,"button",v.link_status==="paused"?"فعال‌سازی دوباره":"توقف موقت","secondary");
