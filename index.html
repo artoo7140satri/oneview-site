@@ -20,7 +20,7 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 .source-item span{overflow-wrap:anywhere;text-align:left;font-size:13px}.source-item button{width:auto;margin:0;padding:7px 10px;background:#8b2635;font-size:12px;flex-shrink:0}
 </style></head>
 <body><main>
-<h1>OneView</h1><p>ویدئو را بارگذاری کنید و روش انتشار را انتخاب کنید: لینک خصوصی یک‌بارمصرف یا لینک عمومی مخصوص Chrome.</p>
+<h1>OneView</h1><p>ویدئو را بارگذاری کنید و روش انتشار را انتخاب کنید: لینک خصوصی یک‌بارمصرف یا لینک عمومی با انتخاب پلتفرم انتشار.</p>
 <label for="pw">رمز مدیریت</label><input id="pw" type="password" autocomplete="current-password" placeholder="رمز مدیریت">
 <label for="mode">نوع انتشار</label>
 <select id="mode"><option value="private" selected>لینک اختصاصی</option><option value="public">لینک عمومی</option></select>
@@ -43,7 +43,7 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 <div id="publicEntryWindowBox" hidden>
 <label for="publicEntryWindow">مهلت زدن دکمه تماشا پس از بازشدن مرورگر (لینک عمومی)</label>
 <select id="publicEntryWindow"><option value="2">۲ ثانیه</option><option value="3">۳ ثانیه</option><option value="4">۴ ثانیه</option><option value="5" selected>۵ ثانیه</option><option value="10">۱۰ ثانیه</option><option value="15">۱۵ ثانیه</option></select>
-<p class="hint">از اولین بازشدن صفحه در Chrome محاسبه می‌شود. اگر مخاطب پیش از زدن دکمه تماشا از صفحه خارج شود یا به پس‌زمینه برود، تلاش می‌کنیم همان دسترسی را غیرفعال کنیم.</p>
+<p class="hint">از اولین بازشدن صفحه در مرورگر محاسبه می‌شود. اگر مخاطب پیش از زدن دکمه تماشا از صفحه خارج شود یا به پس‌زمینه برود، تلاش می‌کنیم همان دسترسی را غیرفعال کنیم.</p>
 </div>
 <div id="publicLimitBox" hidden>
 <label for="maxViewers">حداکثر تعداد تماشاگر برای هر لینک عمومی</label>
@@ -61,7 +61,7 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 <div id="customBox" hidden><label for="customDate">تاریخ و ساعت پایان اعتبار</label><input id="customDate" type="datetime-local"></div>
 <button id="go" type="button">بارگذاری و ساخت لینک</button>
 <div id="msg" role="status" aria-live="polite">ابتدا رمز مدیریت و ویدئو را انتخاب کنید.</div>
-<p class="hint">در حالت خصوصی فقط اولین مرورگری که تماشا را شروع کند لینک را مصرف می‌کند. در حالت عمومی هر لینک فقط از همان پلتفرمی قابل استفاده است که برای آن ثبت شده است. مهلت شروع تماشا از زمان فعال‌شدن دکمه «شروع تماشا» محاسبه می‌شود.</p>
+<p class="hint">در حالت خصوصی فقط اولین مرورگری که تماشا را شروع کند لینک را مصرف می‌کند. در حالت عمومی، اعتبارسنجی مبدأ برای اینستاگرام و فیسبوک اجباری است؛ تلگرام و واتساپ فعلاً در حالت آزمایشی بدون اعتبارسنجی مبدأ هستند. مهلت شروع تماشا از زمان فعال‌شدن دکمه «شروع تماشا» محاسبه می‌شود.</p>
 <hr style="border:0;border-top:1px solid #e7ebf0;margin:26px 0">
 <h2>آمار بازدیدها</h2>
 <p class="hint">برای دیدن آمار، رمز مدیریت را وارد کنید و دکمه زیر را بزنید. IP افراد ذخیره نمی‌شود؛ اطلاعات مرورگر، سیستم‌عامل و پلتفرم نمایش داده می‌شود.</p>
