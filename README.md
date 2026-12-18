@@ -49,7 +49,8 @@
 
 ## نشانی‌ها
 
-- مدیریت: https://artoo7140satri.github.io/oneview-site/
+- ابزار افزودن تصویر به بانک سازها: https://artoo7140satri.github.io/oneview-site/instrument-images.html
+- مدیریت OneView: https://artoo7140satri.github.io/oneview-site/
 - تماشا: https://artoo7140satri.github.io/oneview-site/watch.html
 
 ## زیرساخت
