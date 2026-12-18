@@ -59,18 +59,18 @@ async function api(action,formData,extra={}){
  if(!response.ok||!data.ok)throw new Error(data.error||"درخواست ناموفق بود.");
  return data;
 }
-async function nextInstrument(){
+async function nextInstrument(successNotice=""){
  $("message").textContent="در حال دریافت ساز بعدی…";
  $("save").disabled=true;
  try{
   const data=await api("next");current=data.instrument;
-  if(!current){$("instrument").textContent="همهٔ سازها تصویر دارند؛ فهرست خالی است.";return}
+  if(!current){$("instrument").textContent="همهٔ سازها تصویر دارند؛ فهرست خالی است.";$("message").textContent=successNotice?successNotice+"\nهمهٔ سازها بررسی شدند و ساز بعدی وجود ندارد.":"همهٔ سازها تصویر دارند؛ فهرست خالی است.";return}
   $("instrument").textContent="شماره: "+current.id+"\n"+(current.persian_name||"")+"\n"+(current.english_name||"")+"\n"+(current.native_name||"");
   $("file").value="";$("preview").hidden=true;$("preview").removeAttribute("src");
   $("source").value="";$("caption").value="";$("reason").value="";
   $("save").disabled=false;
-  $("message").textContent="تصویر ساز را انتخاب کن و دکمهٔ «افزودن به بانک» را بزن.";
- }catch(error){$("message").textContent="خطا: "+error.message}
+  $("message").textContent=successNotice?successNotice+"\nساز بعدی نمایش داده شد؛ شماره: "+current.id+".":"تصویر ساز را انتخاب کن و دکمهٔ «افزودن به بانک» را بزن.";
+ }catch(error){$("message").textContent=(successNotice?successNotice+"\n":"")+"دریافت ساز بعدی ناموفق بود: "+error.message}
 }
 $("loginBtn").addEventListener("click",async()=>{
  const button=$("loginBtn");button.disabled=true;$("message").textContent="در حال ورود…";
@@ -101,7 +101,7 @@ $("save").addEventListener("click",async()=>{
  }catch(error){$("message").textContent="ثبت انجام نشد: "+error.message;$("save").disabled=false}
  finally{busy=false}
 });
-$("sendReason").addEventListener("click",async()=>{if(!current){$("message").textContent="ساز فعالی برای ثبت توضیح وجود ندارد.";return}const explanation=$("reason").value.trim();if(!explanation){$("message").textContent="لطفاً توضیحت را در کادر بنویس.";return}const button=$("sendReason");button.disabled=true;try{const result=await api("feedback",null,{instrument_id:String(current.id),explanation});$("message").textContent="توضیحت ثبت شد. شناسه پیگیری: "+result.feedback.id+"؛ حالا در همین گفتگو بنویس «توضیح را فرستادم» تا بررسی و اقدام کنم.";$("reason").value="";}catch(error){$("message").textContent="ارسال توضیح ناموفق: "+error.message;}finally{button.disabled=false}});
+$("sendReason").addEventListener("click",async()=>{if(busy)return;if(!current){$("message").textContent="ساز فعالی برای ثبت توضیح وجود ندارد.";return}const explanation=$("reason").value.trim();if(!explanation){$("message").textContent="لطفاً توضیحت را در کادر بنویس.";return}const button=$("sendReason");busy=true;button.disabled=true;try{const result=await api("feedback",null,{instrument_id:String(current.id),explanation});const notice="توضیحت با موفقیت در بانک ثبت شد. شناسه پیگیری: "+result.feedback.id+".";await nextInstrument(notice);}catch(error){$("message").textContent="ارسال توضیح ناموفق: "+error.message;}finally{busy=false;button.disabled=false}});
 $("skip").addEventListener("click",()=>{if(current)skipped.add(Number(current.id));nextInstrument()});
 $("logout").addEventListener("click",async()=>{await sb.auth.signOut();location.reload()});
 sb.auth.getSession().then(({data})=>{if(data.session){$("login").hidden=true;$("app").hidden=false;nextInstrument()}});
