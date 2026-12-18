@@ -109,7 +109,7 @@ $("reviewAction").addEventListener("click",async()=>{if(busy)return;const button
 $("sendReason").addEventListener("click",async()=>{if(busy)return;if(!current){$("message").textContent="ساز فعالی برای ثبت توضیح وجود ندارد.";return}const explanation=$("reason").value.trim();if(!explanation){$("message").textContent="لطفاً توضیحت را در کادر بنویس.";return}const button=$("sendReason");busy=true;button.disabled=true;try{const result=await api("feedback",null,{instrument_id:String(current.id),explanation});const notice="توضیحت با موفقیت در بانک ثبت شد. شناسه پیگیری: "+result.feedback.id+".";await nextInstrument(notice);}catch(error){$("message").textContent="ارسال توضیح ناموفق: "+error.message;}finally{busy=false;button.disabled=false}});
 $("skip").addEventListener("click",()=>{if(current)skipped.add(Number(current.id));nextInstrument()});
 $("logout").addEventListener("click",async()=>{await refreshStats();await sb.auth.signOut();location.reload()});
-sb.auth.getSession().then(({data})=>{if(data.session){$("login").hidden=true;$("app").hidden=false;await refreshStats();nextInstrument()}});
+sb.auth.getSession().then(async ({data})=>{if(data.session){$("login").hidden=true;$("app").hidden=false;await refreshStats();nextInstrument()}}).catch(error=>{$("message").textContent="بررسی نشست ورود ناموفق: "+error.message});
 </script>
 </body>
 </html>
