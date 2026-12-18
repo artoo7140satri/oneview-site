@@ -48,12 +48,12 @@ const SUPABASE_KEY="sb_publishable_wlGn4rt943dZ9baDpZXsuw_w2iKtia2";
 const API=SUPABASE_URL+"/functions/v1/instrument-image-intake";
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
-let current=null,busy=false;
+let current=null,busy=false;const skipped=new Set();
 async function api(action,formData){
  const {data:{session}}=await sb.auth.getSession();
  if(!session)throw new Error("نشست ورود پیدا نشد؛ دوباره وارد شو.");
  const headers={Authorization:"Bearer "+session.access_token};
- const options=formData?{method:"POST",headers,body:formData}:{method:"POST",headers:Object.assign(headers,{"Content-Type":"application/json"}),body:JSON.stringify({action})};
+ const options=formData?{method:"POST",headers,body:formData}:{method:"POST",headers:Object.assign(headers,{"Content-Type":"application/json"}),body:JSON.stringify({action,skip_ids:[...skipped]})};
  const response=await fetch(API,options);
  let data;try{data=await response.json()}catch{throw new Error("پاسخ سرور قابل خواندن نیست؛ لطفاً دوباره تلاش کن.")};
  if(!response.ok||!data.ok)throw new Error(data.error||"درخواست ناموفق بود.");
@@ -101,7 +101,7 @@ $("save").addEventListener("click",async()=>{
  }catch(error){$("message").textContent="ثبت انجام نشد: "+error.message;$("save").disabled=false}
  finally{busy=false}
 });
-$("skip").addEventListener("click",nextInstrument);
+$("skip").addEventListener("click",()=>{if(current)skipped.add(Number(current.id));nextInstrument()});
 $("logout").addEventListener("click",async()=>{await sb.auth.signOut();location.reload()});
 sb.auth.getSession().then(({data})=>{if(data.session){$("login").hidden=true;$("app").hidden=false;nextInstrument()}});
 </script>
