@@ -159,7 +159,6 @@ b.onclick=async()=>{
   wrap.style.display="block";v.style.display="block";v.src=j.url;v.load();
   if(document.fullscreenEnabled&&wrap.requestFullscreen){try{await wrap.requestFullscreen();}catch(e){}}
   v.addEventListener("loadedmetadata",()=>{if(Number.isFinite(v.duration)){const mm=Math.floor(v.duration/60),ss=Math.floor(v.duration%60);durationLabel.textContent="مدت‌زمان: "+mm+":"+String(ss).padStart(2,"0");}},{once:true});
-  v.addEventListener("loadedmetadata",()=>{if(Number.isFinite(v.duration)){const mm=Math.floor(v.duration/60),ss=Math.floor(v.duration%60);durationLabel.textContent="مدت‌زمان: "+mm+":"+String(ss).padStart(2,"0");}},{once:true});
   const playPromise=v.play();
   if(playPromise&&typeof playPromise.catch==="function")playPromise.catch(()=>{m.textContent="برای پخش، دکمه پخش ویدئو را بزنید.";});
  }catch(e){m.textContent=e.message||"امکان بازکردن ویدئو وجود ندارد.";}
