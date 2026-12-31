@@ -1,167 +1,39 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><title>OneView Smart Video</title>
+<html lang="fa"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="theme-color" content="#000"><title>▶</title>
 <style>
-*{box-sizing:border-box}body{margin:0;padding:24px 16px;background:#f2f4f7;color:#182230;font-family:Tahoma,Arial,sans-serif}
-main{max-width:720px;margin:7vh auto;background:#fff;border:1px solid #e5e9ef;border-radius:24px;padding:22px;box-shadow:0 18px 48px #17203318}
-.brand{display:flex;align-items:center;gap:10px;color:#566273;font-size:12px;font-weight:700;letter-spacing:.4px}.brandmark{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#18b8cf,#6658d8);display:grid;place-items:center;color:white;font-size:18px}
-h1{font-size:23px;margin:20px 0 7px}p{line-height:1.8;color:#566273}.preview{position:relative;display:grid;place-items:center;min-height:240px;margin:18px 0 14px;border-radius:19px;overflow:hidden;background:radial-gradient(circle at 50% 35%,#405c9a,#18264b 58%,#101827);color:#fff}.preview:before,.preview:after{content:"";position:absolute;border:1px solid #ffffff20;border-radius:50%;width:250px;height:250px}.preview:after{width:360px;height:360px}.preview-title{position:absolute;z-index:1;bottom:16px;right:18px;left:18px;text-align:center;font-size:13px;color:#e8edff}.play{position:relative;z-index:2;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#172033;font-size:30px;box-shadow:0 10px 30px #0005}.play button{width:76px;height:76px;padding:0;border-radius:50%;background:transparent;color:#172033;font-size:0}.play button:after{content:"▶";font-size:29px;margin-left:4px}.play button:disabled{opacity:.6}.meta{display:flex;justify-content:space-between;gap:10px;color:#7a8493;font-size:11px;margin:4px 2px 12px}
-button{font:inherit;border:0;cursor:pointer}button:disabled{opacity:.55}
-video{display:none;width:100%;background:#111;border-radius:12px}#playerWrap{display:none;position:relative;width:100%;margin-top:18px;background:#111;border-radius:12px;overflow:hidden}#watermark{position:absolute;z-index:2;top:12%;left:5%;padding:6px 9px;border-radius:6px;background:#0009;color:#fff;font-size:12px;font-weight:700;letter-spacing:1px;pointer-events:none;user-select:none;animation:wmMove 24s linear infinite}@keyframes wmMove{0%,100%{top:12%;left:5%}25%{top:12%;left:65%}50%{top:72%;left:65%}75%{top:72%;left:5%}}body,main{-webkit-user-select:none;user-select:none}#msg:empty{display:none}
-</style></head><body><main>
-<div class="brand"><span class="brandmark">▶</span><span>ONEVIEW SMART VIDEO</span></div>
-<h1 id="videoTitle">ویدئوی خصوصی</h1><p id="msg">در حال بررسی لینک...</p>
-<div class="preview" id="preview"><div class="play"><button id="start" disabled hidden aria-label="پخش ویدئو">پخش</button></div><div class="preview-title">پخش امن و یک‌باره · بدون امکان مشاهدهٔ مجدد</div></div><div class="meta"><span>دسترسی یک‌بارمصرف</span><span id="durationLabel">مدت‌زمان پس از شروع پخش مشخص می‌شود</span></div><div id="playerWrap"><video id="v" controls controlsList="nodownload noplaybackrate" disablePictureInPicture disableRemotePlayback playsinline preload="none"></video><div id="watermark" aria-hidden="true"></div></div>
-</main><script>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}body{display:flex;align-items:center;justify-content:center}video{display:block;width:100%;height:100%;max-height:100dvh;background:#000;object-fit:contain}
+</style></head><body>
+<video id="v" controls autoplay controlsList="nodownload noplaybackrate" disablePictureInPicture disableRemotePlayback playsinline webkit-playsinline preload="none"></video>
+<script>
+"use strict";
 const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview";
 const token=new URLSearchParams(location.search).get("t")||"";
-function isChromeUA(ua){return (ua.includes("Chrome/")||ua.includes("CriOS/"))&&!["Edg/","OPR/","SamsungBrowser/","Instagram","FBAN","FBAV","; wv)"].some(x=>ua.includes(x));}
-const b=document.querySelector("#start"),m=document.querySelector("#msg"),v=document.querySelector("#v"),wrap=document.querySelector("#playerWrap"),wm=document.querySelector("#watermark"),preview=document.querySelector("#preview"),videoTitle=document.querySelector("#videoTitle"),durationLabel=document.querySelector("#durationLabel");
-let visitorId="", furthestTime=0, playbackEnded=false, playbackClaimed=false, sessionInfo=null, buttonShownAt=0;
-let entryInterrupted=false, accessMode="", accessTerminated=false;
-function interruptBeforePlay(){
- if(playbackClaimed||entryInterrupted)return;
- entryInterrupted=true;
- try{localStorage.setItem("oneview-entry-interrupted-"+token,"1");}catch(e){}
- b.disabled=true;
- m.textContent="صفحه تماشا ترک یا به پس‌زمینه فرستاده شد؛ برای جلوگیری از آماده‌سازی ضبط صفحه، این لینک دیگر قابل استفاده نیست.";
- sendInterruptSignal();
-}
-function sendInterruptSignal(){
- const payload=JSON.stringify({token,visitor_id:visitorId||getVisitorId()});
- try{
-  if(navigator.sendBeacon)navigator.sendBeacon(API+"?action=interrupt",new Blob([payload],{type:"text/plain"}));
-  else fetch(API+"?action=interrupt",{method:"POST",headers:{"content-type":"application/json"},body:payload,keepalive:true}).catch(()=>{});
- }catch(e){}
-}
-function terminatePlaybackAccess(){
- if(accessTerminated)return;
- accessTerminated=true;
- entryInterrupted=true;
- try{localStorage.setItem("oneview-entry-interrupted-"+token,"1");}catch(e){}
- try{v.pause();v.removeAttribute("src");v.load();}catch(e){}
- wrap.style.display="none";
- b.disabled=true;
- m.textContent="از صفحه تماشا خارج شدید یا آن را به پس‌زمینه فرستادید؛ دسترسی شما به این لینک برای همیشه پایان یافت و امکان ادامه یا پخش دوباره وجود ندارد.";
- sendInterruptSignal();
-}
-function pauseForBackground(){
- if(playbackClaimed)terminatePlaybackAccess();
- else if(playbackClaimed&&!v.paused){v.pause();m.textContent="برای ادامه تماشا، دوباره به همین صفحه برگردید و پخش را دستی ادامه دهید.";}
- else if(!playbackClaimed)interruptBeforePlay();
-}
-document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseForBackground();});
-window.addEventListener("pagehide",()=>{
- if(playbackClaimed&&accessMode==="private")terminatePlaybackAccess();
- else if(playbackClaimed)v.pause();
- else interruptBeforePlay();
-});
-window.addEventListener("pageshow",()=>{
- try{if(localStorage.getItem("oneview-entry-interrupted-"+token)==="1")terminatePlaybackAccess();}catch(e){}
-});
-document.addEventListener("copy",e=>e.preventDefault());
-document.addEventListener("cut",e=>e.preventDefault());
-document.addEventListener("dragstart",e=>e.preventDefault());
-document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&["s","u","c","x","p"].includes(e.key.toLowerCase()))e.preventDefault();});
-function getVisitorId(){
- const key="oneview-viewer-"+token;
- try{
-  let id=localStorage.getItem(key);
-  if(!id){id=crypto.randomUUID();localStorage.setItem(key,id);}
-  return id;
- }catch(e){return crypto.randomUUID();}
-}
-function deviceInfo(){
- const ua=navigator.userAgent||"";
- let browser="مرورگر نامشخص";
- if(/Edg\//.test(ua))browser="Microsoft Edge";
- else if(/Firefox\//.test(ua))browser="Firefox";
- else if(/SamsungBrowser\//.test(ua))browser="Samsung Internet";
- else if(/OPR\//.test(ua))browser="Opera";
- else if(/Chrome\//.test(ua))browser="Chrome";
- else if(/Safari\//.test(ua))browser="Safari";
- let os="سیستم‌عامل نامشخص";
- if(/Android/i.test(ua))os="Android";
- else if(/iPhone|iPad|iPod/i.test(ua))os="iOS";
- else if(/Windows/i.test(ua))os="Windows";
- else if(/Mac OS X|Macintosh/i.test(ua))os="macOS";
- else if(/Linux/i.test(ua))os="Linux";
- const platform=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"نامشخص";
- const referrer=document.referrer||"";
- let referrerHost="";
- try{if(referrer)referrerHost=new URL(referrer).hostname.toLowerCase();}catch(e){}
- const hay=(ua+" "+referrerHost).toLowerCase();
- let source="نامشخص";
- if(/telegram/.test(hay))source="تلگرام";
- else if(/instagram/.test(hay))source="اینستاگرام";
- else if(/whatsapp|wa\.me/.test(hay))source="واتساپ";
- else if(/facebook|fb\.com|fbav|fban/.test(hay))source="فیسبوک";
- else if(/t\.co|twitter|x\.com/.test(hay))source="ایکس (توییتر)";
- else if(/tiktok/.test(hay))source="تیک‌تاک";
- else if(/snapchat/.test(hay))source="اسنپ‌چت";
- else if(/linkedin/.test(hay))source="لینکدین";
- else if(/discord/.test(hay))source="دیسکورد";
- else if(/youtube|youtu\.be/.test(hay))source="یوتیوب";
- else if(/google\./.test(hay))source="گوگل";
- else if(/bing\./.test(hay))source="بینگ";
- else if(referrerHost)source="وب‌سایت دیگر";
- else source="نامشخص (مبدأ پنهان یا مستقیم)";
- return {user_agent:ua,browser,operating_system:os,platform,source_app:source,referrer_host:referrerHost};
-}
-v.addEventListener("timeupdate",()=>{
- if(!playbackEnded && Number.isFinite(v.currentTime)) furthestTime=Math.max(furthestTime,v.currentTime);
-});
-v.addEventListener("seeking",()=>{
- if(playbackEnded){v.currentTime=furthestTime;return;}
- if(v.currentTime < furthestTime - 0.8){
-  const resumeAt=furthestTime;
-  v.currentTime=resumeAt;
- }
-});
-document.addEventListener("fullscreenchange",()=>{if(playbackClaimed&&!document.fullscreenElement)pauseForBackground();});
-v.addEventListener("ended",()=>{
- playbackEnded=true;
- furthestTime=Number.isFinite(v.duration)?v.duration:furthestTime;
- v.pause();
- m.textContent="";
-});
+const v=document.getElementById("v");
+let visitorId="",claimed=false,terminated=false,furthest=0,sessionInfo={};
+function getVisitorId(){const key="oneview-viewer-"+token;try{let id=localStorage.getItem(key);if(!id){id=crypto.randomUUID();localStorage.setItem(key,id)}return id}catch(e){return crypto.randomUUID()}}
+function deviceInfo(){const ua=navigator.userAgent||"";let browser="نامشخص",os="نامشخص";if(/Edg\//.test(ua))browser="Edge";else if(/Firefox\//.test(ua))browser="Firefox";else if(/SamsungBrowser\//.test(ua))browser="Samsung Internet";else if(/OPR\//.test(ua))browser="Opera";else if(/Chrome\//.test(ua))browser="Chrome";else if(/Safari\//.test(ua))browser="Safari";if(/Android/i.test(ua))os="Android";else if(/iPhone|iPad|iPod/i.test(ua))os="iOS";else if(/Windows/i.test(ua))os="Windows";else if(/Mac OS X|Macintosh/i.test(ua))os="macOS";else if(/Linux/i.test(ua))os="Linux";let host="";try{if(document.referrer)host=new URL(document.referrer).hostname.toLowerCase()}catch(e){}return {user_agent:ua,browser,operating_system:os,platform:(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"نامشخص",source_app:"نامشخص",referrer_host:host}}
+function endAccess(){if(terminated)return;terminated=true;try{localStorage.setItem("oneview-consumed-"+token,"1")}catch(e){}try{v.pause();v.removeAttribute("src");v.load()}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&claimed)endAccess()});
+window.addEventListener("pagehide",()=>{if(claimed)endAccess()});
+window.addEventListener("pageshow",()=>{try{if(localStorage.getItem("oneview-consumed-"+token)==="1")endAccess()}catch(e){}});
+v.addEventListener("pause",()=>{if(claimed&&!terminated)endAccess()});
+v.addEventListener("ended",()=>endAccess());
+v.addEventListener("timeupdate",()=>{if(Number.isFinite(v.currentTime))furthest=Math.max(furthest,v.currentTime)});
+v.addEventListener("seeking",()=>{if(v.currentTime<furthest-.35){try{v.currentTime=furthest}catch(e){}}});
 v.addEventListener("contextmenu",e=>e.preventDefault());
-document.addEventListener("contextmenu",e=>{if(e.target===v)e.preventDefault();});
-async function initialize(){
- if(!/^[a-f0-9]{64}$/.test(token)){m.textContent="لینک معتبر نیست.";return;}
+async function start(){
+ if(!/^[a-f0-9]{64}$/.test(token))return;
  visitorId=getVisitorId();
- try{
-  if(localStorage.getItem("oneview-entry-interrupted-"+token)==="1")throw Error("این صفحه پیش از شروع تماشا به پس‌زمینه رفته یا ترک شده است؛ لینک دیگر قابل استفاده نیست.");
-  sessionInfo=deviceInfo();
-  const r=await fetch(API+"?action=visit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId,...sessionInfo})});
-  const j=await r.json();if(!r.ok)throw Error(j.error||"این لینک معتبر نیست یا منقضی شده است.");
-  accessMode=j.access_mode||"";
-  if(j.video_title)videoTitle.textContent=j.video_title;
-  if(j.thumbnail_data){preview.style.backgroundImage="linear-gradient(#10182722,#10182766),url("+JSON.stringify(j.thumbnail_data)+")";preview.style.backgroundSize="cover";preview.style.backgroundPosition="center";}
-  if(Number.isFinite(Number(j.duration_seconds))&&Number(j.duration_seconds)>0){const total=Math.round(Number(j.duration_seconds));durationLabel.textContent="مدت‌زمان: "+Math.floor(total/60)+":"+String(total%60).padStart(2,"0");}
-  if(j.already_viewed){m.textContent=j.access_mode==="private"?"این لینک قبلاً در یک مرورگر مصرف شده است و دیگر قابل تماشا نیست.":"این مرورگر قبلاً تماشای این ویدئو را شروع کرده است؛ امکان تماشای دوباره وجود ندارد.";return;}
-  m.textContent="لینک معتبر است. مهلت شروع تماشا از زمان نمایش دکمه محاسبه می‌شود.";
-  buttonShownAt=Date.now();
-  b.hidden=false;
-  b.disabled=false;
- }catch(e){m.textContent=e.message||"بررسی لینک ناموفق بود.";}
+ try{if(localStorage.getItem("oneview-consumed-"+token)==="1")return}catch(e){}
+ sessionInfo=deviceInfo();
+ const visit=await fetch(API+"?action=visit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId,...sessionInfo})});
+ const visitData=await visit.json();if(!visit.ok||visitData.already_viewed)return;
+ const claim=await fetch(API+"?action=claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId,...sessionInfo})});
+ const data=await claim.json();if(!claim.ok||!data.url)return;
+ claimed=true;
+ v.src=data.url;v.load();
+ const attempt=v.play();
+ if(attempt&&typeof attempt.catch==="function")attempt.catch(()=>{});
 }
-b.onclick=async()=>{
- if(accessTerminated||entryInterrupted){b.disabled=true;return;}
- try{if(localStorage.getItem("oneview-entry-interrupted-"+token)==="1"){terminatePlaybackAccess();return;}}catch(e){}
- b.disabled=true;m.textContent="";
- try{
-  const r=await fetch(API+"?action=claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId,button_shown_at:buttonShownAt,button_clicked_at:Date.now(),...(sessionInfo||deviceInfo())})});
-  const j=await r.json();if(!r.ok)throw Error(j.error||"این مرورگر قبلاً ویدئو را تماشا کرده یا لینک منقضی شده است.");
-  playbackClaimed=true;
-  preview.style.display="none";
-  wm.textContent="کد بیننده: "+visitorId.slice(-6).toUpperCase();
-  wrap.style.display="block";v.style.display="block";v.src=j.url;v.load();
-  if(document.fullscreenEnabled&&wrap.requestFullscreen){try{await wrap.requestFullscreen();}catch(e){}}
-  v.addEventListener("loadedmetadata",()=>{if(Number.isFinite(v.duration)){const mm=Math.floor(v.duration/60),ss=Math.floor(v.duration%60);durationLabel.textContent="مدت‌زمان: "+mm+":"+String(ss).padStart(2,"0");}},{once:true});
-  const playPromise=v.play();
-  if(playPromise&&typeof playPromise.catch==="function")playPromise.catch(()=>{m.textContent="برای پخش، دکمه پخش ویدئو را بزنید.";});
- }catch(e){m.textContent=e.message||"امکان بازکردن ویدئو وجود ندارد.";}
-};
-initialize();
+start();
 </script></body></html>
