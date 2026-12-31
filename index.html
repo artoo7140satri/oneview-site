@@ -64,7 +64,9 @@ button{border:0;background:#172033;color:#fff;cursor:pointer;font-weight:700}but
 <select id="expiry"><option value="d:1">۱ روز</option><option value="d:3">۳ روز</option><option value="d:7" selected>۷ روز</option><option value="d:14">۱۴ روز</option><option value="d:30">۳۰ روز</option><option value="h:1">۱ ساعت</option><option value="h:3">۳ ساعت</option><option value="h:6">۶ ساعت</option><option value="m:5">۵ دقیقه</option><option value="m:15">۱۵ دقیقه</option><option value="m:30">۳۰ دقیقه</option><option value="m:60">۶۰ دقیقه</option><option value="duration">مدت دلخواه با عدد و واحد</option><option value="custom">تاریخ و ساعت مشخص</option></select>
 <div id="durationBox" hidden><label for="durationAmount">مقدار مدت</label><input id="durationAmount" type="number" min="1" max="525600" step="1" value="15"><label for="durationUnit">واحد</label><select id="durationUnit"><option value="m">دقیقه</option><option value="h">ساعت</option><option value="d">روز</option></select></div>
 <div id="customBox" hidden><label for="customDate">تاریخ و ساعت پایان اعتبار</label><input id="customDate" type="datetime-local"></div>
-<button id="go" type="button">بارگذاری و ساخت لینک</button>
+<button id="go" type="button">بارگذاری و ساخت لینک معمولی</button>
+<button id="smartGo" class="secondary" type="button">ساخت OneView Smart Video</button>
+<p class="hint">در حالت Smart Video، لینک با کارت تصویری و علامت Play برای پیش‌نمایش در پیام‌رسان‌ها ساخته می‌شود؛ با بازکردن کارت، صفحهٔ پخش امن OneView در مرورگر باز خواهد شد.</p>
 <div id="msg" role="status" aria-live="polite">ابتدا رمز مدیریت و ویدئو را انتخاب کنید.</div>
 <p class="hint">در حالت خصوصی فقط اولین مرورگری که تماشا را شروع کند لینک را مصرف می‌کند. در حالت عمومی، اعتبارسنجی مبدأ برای اینستاگرام و فیسبوک اجباری است؛ تلگرام و واتساپ فعلاً در حالت آزمایشی بدون اعتبارسنجی مبدأ هستند. مهلت شروع تماشا از زمان فعال‌شدن دکمه «شروع تماشا» محاسبه می‌شود.</p>
 <hr style="border:0;border-top:1px solid #e7ebf0;margin:26px 0">
@@ -83,7 +85,7 @@ const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview";
 const SUPABASE="https://orcchckmudqdkfnqbgyx.supabase.co";
 const PUBLIC_KEY="sb_publishable_ALhQSrofmdYd6cxKuH4zVA_UYsGvb_u";
 const $=s=>document.querySelector(s);
-const button=$("#go"),msg=$("#msg"),expiry=$("#expiry"),customBox=$("#customBox"),durationBox=$("#durationBox");
+const button=$("#go"),smartButton=$("#smartGo"),msg=$("#msg"),expiry=$("#expiry"),customBox=$("#customBox"),durationBox=$("#durationBox");
 let previewThumbnailData="", previewDurationSeconds=0;
 const videoFile=$("#file"), previewBox=$("#videoPreviewBox"), previewImage=$("#videoThumbnail"), previewDuration=$("#videoDuration");
 videoFile.addEventListener("change",()=>{
@@ -98,7 +100,8 @@ videoFile.addEventListener("change",()=>{
    const capture=()=>{try{
     const canvas=document.createElement("canvas"),w=640,h=Math.max(1,Math.round(640*probe.videoHeight/probe.videoWidth));
     canvas.width=640;canvas.height=Math.min(480,h);
-    canvas.getContext("2d").drawImage(probe,0,0,canvas.width,canvas.height);
+    const ctx=canvas.getContext("2d");ctx.drawImage(probe,0,0,canvas.width,canvas.height);
+    const cx=canvas.width/2,cy=canvas.height/2,r=Math.min(canvas.width,canvas.height)*.13;ctx.fillStyle="rgba(12,18,30,.68)";ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();ctx.fillStyle="#fff";ctx.beginPath();ctx.moveTo(cx-r*.28,cy-r*.52);ctx.lineTo(cx+r*.58,cy);ctx.lineTo(cx-r*.28,cy+r*.52);ctx.closePath();ctx.fill();
     previewThumbnailData=canvas.toDataURL("image/jpeg",.72);
     previewImage.src=previewThumbnailData;previewDuration.textContent="مدت‌زمان: "+Math.floor(previewDurationSeconds/60)+":"+String(previewDurationSeconds%60).padStart(2,"0");
     previewBox.hidden=false;
@@ -160,7 +163,7 @@ function expiryDate(){
  const amount=Number(raw),factor=unit==="d"?86400000:unit==="h"?3600000:60000;
  return new Date(Date.now()+amount*factor).toISOString();
 }
-button.addEventListener("click",async function(){
+async function createOneView(smartMode=false){
  const f=$("#file").files[0],p=$("#pw").value.trim(),videoTitle=$("#videoTitle").value.trim();
  const accessMode=$("#mode").value,publicPlatform=accessMode==="public"?publicPlatformSelect.value:null,needsSource=publicPlatform==="instagram"||publicPlatform==="facebook";if(accessMode==="public"&&needsSource&&(publishSources.length<1||publishSources.length>20)){msg.textContent="برای اینستاگرام و فیسبوک حداقل یک و حداکثر ۲۰ آدرس معتبر از همان پلتفرم ثبت کنید.";return;}
  let maxViewers=null;
@@ -177,7 +180,7 @@ button.addEventListener("click",async function(){
  const entryWindowSeconds=accessMode==="private"?Number($("#entryWindow").value):null;
  const publicEntryWindowSeconds=accessMode==="public"?Number($("#publicEntryWindow").value):null;
  try{expiryDate();}catch(e){msg.textContent=e.message;return;}
- button.disabled=true;
+ button.disabled=true;smartButton.disabled=true;
  try{
   msg.textContent="در حال بررسی رمز و آماده‌سازی بارگذاری...";
   let r=await fetch(API+"?action=upload-init",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({file_name:f.name,file_size:f.size,mime:f.type})});
@@ -188,14 +191,16 @@ button.addEventListener("click",async function(){
   if(uploadError)throw Error("بارگذاری ناموفق بود: "+uploadError.message);
   msg.textContent="بارگذاری انجام شد؛ در حال ساخت لینک...";
   let expiresAt;try{expiresAt=expiryDate();}catch(e){throw e;}
-  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,video_title:videoTitle,file_size:f.size,expires_at:expiresAt,access_mode:accessMode,publish_platform:publicPlatform,publish_sources:accessMode==="public"?publishSources:[],max_viewers:maxViewers,entry_window_seconds:entryWindowSeconds,public_entry_window_seconds:publicEntryWindowSeconds,thumbnail_data:previewThumbnailData,duration_seconds:previewDurationSeconds})});
+  r=await fetch(API+"?action=upload-complete",{method:"POST",headers:{"content-type":"application/json","x-admin-password":p},body:JSON.stringify({path:j.path,file_name:f.name,video_title:videoTitle,file_size:f.size,expires_at:expiresAt,access_mode:accessMode,publish_platform:publicPlatform,publish_sources:accessMode==="public"?publishSources:[],max_viewers:maxViewers,entry_window_seconds:entryWindowSeconds,public_entry_window_seconds:publicEntryWindowSeconds,thumbnail_data:previewThumbnailData,duration_seconds:previewDurationSeconds,smart_video:smartMode})});
   j=await r.json();if(!r.ok)throw Error(j.error||"ساخت لینک ناموفق بود.");
   const date=new Date(j.expires_at).toLocaleString("fa-IR");const createdLinks=Array.isArray(j.links)&&j.links.length?j.links:[{url:j.url,source_url:""}];
-  msg.replaceChildren(document.createTextNode((accessMode==="private"?"لینک خصوصی آماده است. اولین مرورگر که تماشا را شروع کند، لینک را مصرف می‌کند. مهلت شروع تماشا: "+entryWindowSeconds+" ثانیه از لحظه فعال‌شدن دکمه شروع تماشا. ":"لینک عمومی "+({instagram:"اینستاگرام",facebook:"فیسبوک",telegram:"تلگرام (آزمایشی، بدون اعتبارسنجی مبدأ)",whatsapp:"واتساپ (آزمایشی، بدون اعتبارسنجی مبدأ)"}[publicPlatform])+" آماده است؛ "+(needsSource?"هر لینک فقط از همان پلتفرم قابل استفاده است. ":"برای آزمایش، ورود از هر پلتفرمی مجاز است. ")+"مهلت شروع تماشا پس از فعال‌شدن دکمه آغاز می‌شود. سقف هر لینک: "+(maxViewers===null?"نامحدود":maxViewers+" نفر")+". ")+"تاریخ انقضا: "+date));
-  createdLinks.forEach((item,i)=>{const block=document.createElement("div");block.style.marginTop="14px";let label=accessMode==="public"?"لینک عمومی — "+({instagram:"اینستاگرام",facebook:"فیسبوک",telegram:"تلگرام (آزمایشی)",whatsapp:"واتساپ (آزمایشی)"}[publicPlatform]):"لینک خصوصی";if(item.source_url){try{label="لینک "+(i+1)+" — "+new URL(item.source_url).hostname+" — "+item.source_url;}catch(e){label="لینک "+(i+1);}}const heading=document.createElement("div");heading.textContent=label;heading.style.fontWeight="700";heading.style.marginBottom="6px";const a=document.createElement("a");a.href=item.url;a.textContent=item.url;a.target="_blank";a.rel="noopener";a.className="link";const c=document.createElement("button");c.type="button";c.className="secondary";c.textContent="کپی این لینک";c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(item.url);c.textContent="کپی شد";}catch(e){c.textContent="لطفاً لینک را لمس و کپی کنید";}});block.append(heading,a,c);msg.append(block);});
+  msg.replaceChildren(document.createTextNode((smartMode?"لینک OneView Smart Video آماده است. کارت تصویری و علامت Play برای پیش‌نمایش پیام‌رسان‌ها فعال است؛ با بازکردن آن، صفحه پخش امن OneView در مرورگر باز می‌شود. ":accessMode==="private"?"لینک خصوصی آماده است. اولین مرورگر که تماشا را شروع کند، لینک را مصرف می‌کند. مهلت شروع تماشا: "+entryWindowSeconds+" ثانیه از لحظه فعال‌شدن دکمه شروع تماشا. ":"لینک عمومی "+({instagram:"اینستاگرام",facebook:"فیسبوک",telegram:"تلگرام (آزمایشی، بدون اعتبارسنجی مبدأ)",whatsapp:"واتساپ (آزمایشی، بدون اعتبارسنجی مبدأ)"}[publicPlatform])+" آماده است؛ "+(needsSource?"هر لینک فقط از همان پلتفرم قابل استفاده است. ":"برای آزمایش، ورود از هر پلتفرمی مجاز است. ")+"مهلت شروع تماشا پس از فعال‌شدن دکمه آغاز می‌شود. سقف هر لینک: "+(maxViewers===null?"نامحدود":maxViewers+" نفر")+". ")+"تاریخ انقضا: "+date));
+  createdLinks.forEach((item,i)=>{const block=document.createElement("div");block.style.marginTop="14px";let label=smartMode?"OneView Smart Video":accessMode==="public"?"لینک عمومی — "+({instagram:"اینستاگرام",facebook:"فیسبوک",telegram:"تلگرام (آزمایشی)",whatsapp:"واتساپ (آزمایشی)"}[publicPlatform]):"لینک خصوصی";if(item.source_url){try{label="لینک "+(i+1)+" — "+new URL(item.source_url).hostname+" — "+item.source_url;}catch(e){label="لینک "+(i+1);}}const heading=document.createElement("div");heading.textContent=label;heading.style.fontWeight="700";heading.style.marginBottom="6px";const a=document.createElement("a");a.href=item.url;a.textContent=item.url;a.target="_blank";a.rel="noopener";a.className="link";const c=document.createElement("button");c.type="button";c.className="secondary";c.textContent="کپی این لینک";c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(item.url);c.textContent="کپی شد";}catch(e){c.textContent="لطفاً لینک را لمس و کپی کنید";}});block.append(heading,a,c);msg.append(block);});
  }catch(e){msg.textContent="خطا: "+(e.message||"مشکلی رخ داد. اگر اتصال اینترنت ناپایدار است دوباره تلاش کنید.");}
- finally{button.disabled=false;}
-});
+ finally{button.disabled=false;smartButton.disabled=false;}
+}
+button.addEventListener("click",()=>createOneView(false));
+smartButton.addEventListener("click",()=>createOneView(true));
 function add(parent,tag,txt,cls){const el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;if(cls)el.className=cls;parent.append(el);return el;}
 let statsVideos=[];
 let statsLoadPromise=null;
