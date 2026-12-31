@@ -3,12 +3,14 @@
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}body{display:flex;align-items:center;justify-content:center}video{display:block;width:100%;height:100%;max-height:100dvh;background:#000;object-fit:contain}
 </style></head><body>
-<video id="v" controls autoplay controlsList="nodownload noplaybackrate" disablePictureInPicture disableRemotePlayback playsinline webkit-playsinline preload="none"></video>
+<video id="v" controls autoplay muted playsinline webkit-playsinline preload="none" controlsList="nodownload noplaybackrate" disablePictureInPicture disableRemotePlayback></video>
 <script>
 "use strict";
 const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview";
 const token=new URLSearchParams(location.search).get("t")||"";
 const v=document.getElementById("v");
+v.muted=true;v.defaultMuted=true;v.volume=0;
+v.addEventListener("volumechange",()=>{if(!v.muted||v.volume!==0){v.muted=true;v.volume=0}});
 let visitorId="",claimed=false,started=false,terminated=false,furthest=0,sessionInfo={};
 function getVisitorId(){const key="oneview-viewer-"+token;try{let id=localStorage.getItem(key);if(!id){id=crypto.randomUUID();localStorage.setItem(key,id)}return id}catch(e){return crypto.randomUUID()}}
 function deviceInfo(){const ua=navigator.userAgent||"";let browser="نامشخص",os="نامشخص";if(/Edg\//.test(ua))browser="Edge";else if(/Firefox\//.test(ua))browser="Firefox";else if(/SamsungBrowser\//.test(ua))browser="Samsung Internet";else if(/OPR\//.test(ua))browser="Opera";else if(/Chrome\//.test(ua))browser="Chrome";else if(/Safari\//.test(ua))browser="Safari";if(/Android/i.test(ua))os="Android";else if(/iPhone|iPad|iPod/i.test(ua))os="iOS";else if(/Windows/i.test(ua))os="Windows";else if(/Mac OS X|Macintosh/i.test(ua))os="macOS";else if(/Linux/i.test(ua))os="Linux";let host="";try{if(document.referrer)host=new URL(document.referrer).hostname.toLowerCase()}catch(e){}return {user_agent:ua,browser,operating_system:os,platform:(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"نامشخص",source_app:"نامشخص",referrer_host:host}}
