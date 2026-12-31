@@ -3,12 +3,15 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><title>OneView Smart Video</title>
 <style>
 *{box-sizing:border-box}body{margin:0;padding:24px 16px;background:#f2f4f7;color:#182230;font-family:Tahoma,Arial,sans-serif}
-main{max-width:720px;margin:7vh auto;background:#fff;border:1px solid #e5e9ef;border-radius:18px;padding:26px;box-shadow:0 12px 36px #17203312}
-h1{font-size:24px;margin:0 0 10px}p{line-height:1.9;color:#566273}button{width:100%;font:inherit;border:0;border-radius:10px;padding:14px;background:#172033;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.55}
+main{max-width:720px;margin:7vh auto;background:#fff;border:1px solid #e5e9ef;border-radius:24px;padding:22px;box-shadow:0 18px 48px #17203318}
+.brand{display:flex;align-items:center;gap:10px;color:#566273;font-size:12px;font-weight:700;letter-spacing:.4px}.brandmark{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#18b8cf,#6658d8);display:grid;place-items:center;color:white;font-size:18px}
+h1{font-size:23px;margin:20px 0 7px}p{line-height:1.8;color:#566273}.preview{position:relative;display:grid;place-items:center;min-height:240px;margin:18px 0 14px;border-radius:19px;overflow:hidden;background:radial-gradient(circle at 50% 35%,#405c9a,#18264b 58%,#101827);color:#fff}.preview:before,.preview:after{content:"";position:absolute;border:1px solid #ffffff20;border-radius:50%;width:250px;height:250px}.preview:after{width:360px;height:360px}.preview-title{position:absolute;z-index:1;bottom:16px;right:18px;left:18px;text-align:center;font-size:13px;color:#e8edff}.play{position:relative;z-index:2;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#172033;font-size:30px;box-shadow:0 10px 30px #0005}.play button{width:76px;height:76px;padding:0;border-radius:50%;background:transparent;color:#172033;font-size:0}.play button:after{content:"▶";font-size:29px;margin-left:4px}.play button:disabled{opacity:.6}.meta{display:flex;justify-content:space-between;gap:10px;color:#7a8493;font-size:11px;margin:4px 2px 12px}
+button{font:inherit;border:0;cursor:pointer}button:disabled{opacity:.55}
 video{display:none;width:100%;background:#111;border-radius:12px}#playerWrap{display:none;position:relative;width:100%;margin-top:18px;background:#111;border-radius:12px;overflow:hidden}#watermark{position:absolute;z-index:2;top:12%;left:5%;padding:6px 9px;border-radius:6px;background:#0009;color:#fff;font-size:12px;font-weight:700;letter-spacing:1px;pointer-events:none;user-select:none;animation:wmMove 24s linear infinite}@keyframes wmMove{0%,100%{top:12%;left:5%}25%{top:12%;left:65%}50%{top:72%;left:65%}75%{top:72%;left:5%}}body,main{-webkit-user-select:none;user-select:none}#msg:empty{display:none}
 </style></head><body><main>
-<h1>ویدئوی خصوصی</h1><p id="msg">در حال بررسی لینک...</p>
-<button id="start" disabled hidden>شروع تماشا</button><div id="playerWrap"><video id="v" controls controlsList="nodownload noplaybackrate" disablePictureInPicture disableRemotePlayback playsinline preload="none"></video><div id="watermark" aria-hidden="true"></div></div>
+<div class="brand"><span class="brandmark">▶</span><span>ONEVIEW SMART VIDEO</span></div>
+<h1 id="videoTitle">ویدئوی خصوصی</h1><p id="msg">در حال بررسی لینک...</p>
+<div class="preview" id="preview"><div class="play"><button id="start" disabled hidden aria-label="پخش ویدئو">پخش</button></div><div class="preview-title">پخش امن و یک‌باره · بدون امکان مشاهدهٔ مجدد</div></div><div class="meta"><span>دسترسی یک‌بارمصرف</span><span id="durationLabel">مدت‌زمان پس از شروع پخش مشخص می‌شود</span></div><div id="playerWrap"><video id="v" controls controlsList="nodownload noplaybackrate" disablePictureInPicture disableRemotePlayback playsinline preload="none"></video><div id="watermark" aria-hidden="true"></div></div>
 </main><script>
 const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview";
 const token=new URLSearchParams(location.search).get("t")||"";
@@ -133,6 +136,7 @@ async function initialize(){
   const r=await fetch(API+"?action=visit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId,...sessionInfo})});
   const j=await r.json();if(!r.ok)throw Error(j.error||"این لینک معتبر نیست یا منقضی شده است.");
   accessMode=j.access_mode||"";
+  if(j.video_title)videoTitle.textContent=j.video_title;
   if(j.already_viewed){m.textContent=j.access_mode==="private"?"این لینک قبلاً در یک مرورگر مصرف شده است و دیگر قابل تماشا نیست.":"این مرورگر قبلاً تماشای این ویدئو را شروع کرده است؛ امکان تماشای دوباره وجود ندارد.";return;}
   m.textContent="لینک معتبر است. مهلت شروع تماشا از زمان نمایش دکمه محاسبه می‌شود.";
   buttonShownAt=Date.now();
@@ -148,10 +152,12 @@ b.onclick=async()=>{
   const r=await fetch(API+"?action=claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,visitor_id:visitorId,button_shown_at:buttonShownAt,button_clicked_at:Date.now(),...(sessionInfo||deviceInfo())})});
   const j=await r.json();if(!r.ok)throw Error(j.error||"این مرورگر قبلاً ویدئو را تماشا کرده یا لینک منقضی شده است.");
   playbackClaimed=true;
+  preview.style.display="none";
   wm.textContent="کد بیننده: "+visitorId.slice(-6).toUpperCase();
   wrap.style.display="block";v.style.display="block";v.src=j.url;v.load();
   if(document.fullscreenEnabled&&wrap.requestFullscreen){try{await wrap.requestFullscreen();}catch(e){}}
-  v.addEventListener("loadedmetadata",()=>{if(Number.isFinite(v.duration)){const mm=Math.floor(v.duration/60),ss=Math.floor(v.duration%60);durationLabel.textContent="مدت‌زمان: "+mm+":"+String(ss).padStart(2,"0");}},{once:true});\n  const playPromise=v.play();
+  v.addEventListener("loadedmetadata",()=>{if(Number.isFinite(v.duration)){const mm=Math.floor(v.duration/60),ss=Math.floor(v.duration%60);durationLabel.textContent="مدت‌زمان: "+mm+":"+String(ss).padStart(2,"0");}},{once:true});\n  v.addEventListener("loadedmetadata",()=>{if(Number.isFinite(v.duration)){const mm=Math.floor(v.duration/60),ss=Math.floor(v.duration%60);durationLabel.textContent="مدت‌زمان: "+mm+":"+String(ss).padStart(2,"0");}},{once:true});
+  const playPromise=v.play();
   if(playPromise&&typeof playPromise.catch==="function")playPromise.catch(()=>{m.textContent="برای پخش، دکمه پخش ویدئو را بزنید.";});
  }catch(e){m.textContent=e.message||"امکان بازکردن ویدئو وجود ندارد.";}
 };
