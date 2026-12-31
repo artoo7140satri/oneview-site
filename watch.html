@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><title>OneView | تماشای خصوصی</title>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><title>OneView Smart Video</title>
 <style>
 *{box-sizing:border-box}body{margin:0;padding:24px 16px;background:#f2f4f7;color:#182230;font-family:Tahoma,Arial,sans-serif}
 main{max-width:720px;margin:7vh auto;background:#fff;border:1px solid #e5e9ef;border-radius:18px;padding:26px;box-shadow:0 12px 36px #17203312}
@@ -13,7 +13,7 @@ video{display:none;width:100%;background:#111;border-radius:12px}#playerWrap{dis
 const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview";
 const token=new URLSearchParams(location.search).get("t")||"";
 function isChromeUA(ua){return (ua.includes("Chrome/")||ua.includes("CriOS/"))&&!["Edg/","OPR/","SamsungBrowser/","Instagram","FBAN","FBAV","; wv)"].some(x=>ua.includes(x));}
-const b=document.querySelector("#start"),m=document.querySelector("#msg"),v=document.querySelector("#v"),wrap=document.querySelector("#playerWrap"),wm=document.querySelector("#watermark");
+const b=document.querySelector("#start"),m=document.querySelector("#msg"),v=document.querySelector("#v"),wrap=document.querySelector("#playerWrap"),wm=document.querySelector("#watermark"),preview=document.querySelector("#preview"),videoTitle=document.querySelector("#videoTitle"),durationLabel=document.querySelector("#durationLabel");
 let visitorId="", furthestTime=0, playbackEnded=false, playbackClaimed=false, sessionInfo=null, buttonShownAt=0;
 let entryInterrupted=false, accessMode="", accessTerminated=false;
 function interruptBeforePlay(){
@@ -151,7 +151,7 @@ b.onclick=async()=>{
   wm.textContent="کد بیننده: "+visitorId.slice(-6).toUpperCase();
   wrap.style.display="block";v.style.display="block";v.src=j.url;v.load();
   if(document.fullscreenEnabled&&wrap.requestFullscreen){try{await wrap.requestFullscreen();}catch(e){}}
-  const playPromise=v.play();
+  v.addEventListener("loadedmetadata",()=>{if(Number.isFinite(v.duration)){const mm=Math.floor(v.duration/60),ss=Math.floor(v.duration%60);durationLabel.textContent="مدت‌زمان: "+mm+":"+String(ss).padStart(2,"0");}},{once:true});\n  const playPromise=v.play();
   if(playPromise&&typeof playPromise.catch==="function")playPromise.catch(()=>{m.textContent="برای پخش، دکمه پخش ویدئو را بزنید.";});
  }catch(e){m.textContent=e.message||"امکان بازکردن ویدئو وجود ندارد.";}
 };
