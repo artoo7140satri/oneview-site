@@ -9,14 +9,15 @@
 const API="https://orcchckmudqdkfnqbgyx.supabase.co/functions/v1/oneview";
 const token=new URLSearchParams(location.search).get("t")||"";
 const v=document.getElementById("v");
-let visitorId="",claimed=false,terminated=false,furthest=0,sessionInfo={};
+let visitorId="",claimed=false,started=false,terminated=false,furthest=0,sessionInfo={};
 function getVisitorId(){const key="oneview-viewer-"+token;try{let id=localStorage.getItem(key);if(!id){id=crypto.randomUUID();localStorage.setItem(key,id)}return id}catch(e){return crypto.randomUUID()}}
 function deviceInfo(){const ua=navigator.userAgent||"";let browser="نامشخص",os="نامشخص";if(/Edg\//.test(ua))browser="Edge";else if(/Firefox\//.test(ua))browser="Firefox";else if(/SamsungBrowser\//.test(ua))browser="Samsung Internet";else if(/OPR\//.test(ua))browser="Opera";else if(/Chrome\//.test(ua))browser="Chrome";else if(/Safari\//.test(ua))browser="Safari";if(/Android/i.test(ua))os="Android";else if(/iPhone|iPad|iPod/i.test(ua))os="iOS";else if(/Windows/i.test(ua))os="Windows";else if(/Mac OS X|Macintosh/i.test(ua))os="macOS";else if(/Linux/i.test(ua))os="Linux";let host="";try{if(document.referrer)host=new URL(document.referrer).hostname.toLowerCase()}catch(e){}return {user_agent:ua,browser,operating_system:os,platform:(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"نامشخص",source_app:"نامشخص",referrer_host:host}}
 function endAccess(){if(terminated)return;terminated=true;try{localStorage.setItem("oneview-consumed-"+token,"1")}catch(e){}try{v.pause();v.removeAttribute("src");v.load()}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&claimed)endAccess()});
 window.addEventListener("pagehide",()=>{if(claimed)endAccess()});
 window.addEventListener("pageshow",()=>{try{if(localStorage.getItem("oneview-consumed-"+token)==="1")endAccess()}catch(e){}});
-v.addEventListener("pause",()=>{if(claimed&&!terminated)endAccess()});
+v.addEventListener("play",()=>{if(claimed)started=true});
+v.addEventListener("pause",()=>{if(claimed&&started&&!terminated)endAccess()});
 v.addEventListener("ended",()=>endAccess());
 v.addEventListener("timeupdate",()=>{if(Number.isFinite(v.currentTime))furthest=Math.max(furthest,v.currentTime)});
 v.addEventListener("seeking",()=>{if(v.currentTime<furthest-.35){try{v.currentTime=furthest}catch(e){}}});
