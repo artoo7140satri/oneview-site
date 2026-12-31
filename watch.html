@@ -137,6 +137,8 @@ async function initialize(){
   const j=await r.json();if(!r.ok)throw Error(j.error||"این لینک معتبر نیست یا منقضی شده است.");
   accessMode=j.access_mode||"";
   if(j.video_title)videoTitle.textContent=j.video_title;
+  if(j.thumbnail_data){preview.style.backgroundImage="linear-gradient(#10182722,#10182766),url("+JSON.stringify(j.thumbnail_data)+")";preview.style.backgroundSize="cover";preview.style.backgroundPosition="center";}
+  if(Number.isFinite(Number(j.duration_seconds))&&Number(j.duration_seconds)>0){const total=Math.round(Number(j.duration_seconds));durationLabel.textContent="مدت‌زمان: "+Math.floor(total/60)+":"+String(total%60).padStart(2,"0");}
   if(j.already_viewed){m.textContent=j.access_mode==="private"?"این لینک قبلاً در یک مرورگر مصرف شده است و دیگر قابل تماشا نیست.":"این مرورگر قبلاً تماشای این ویدئو را شروع کرده است؛ امکان تماشای دوباره وجود ندارد.";return;}
   m.textContent="لینک معتبر است. مهلت شروع تماشا از زمان نمایش دکمه محاسبه می‌شود.";
   buttonShownAt=Date.now();
